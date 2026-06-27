@@ -1,29 +1,290 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { Scene3D } from "@/components/sim/Scene3D";
+import { ControlPanel, type SimParams } from "@/components/sim/ControlPanel";
+import { MetricsPanel } from "@/components/sim/MetricsPanel";
+import { Charts } from "@/components/sim/Charts";
+import { ReportTable, type ReportRow } from "@/components/sim/ReportTable";
+import { FactorsSection } from "@/components/sim/FactorsSection";
+import { runPSO, DEFAULT_PSO } from "@/lib/pso";
+import {
+  fitness,
+  declination,
+  hourAngle,
+  solarElevation,
+  solarAzimuth,
+  PANEL_EFFICIENCY,
+} from "@/lib/solar";
+import { Sun, Github, Bird, Fish } from "lucide-react";
+import { Toaster, toast } from "sonner";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Solar Panel Tilt Optimizer · PSO Simulator" },
+      { name: "description", content: "Bio-inspired 3D solar panel tilt optimizer using Particle Swarm Optimization with the Liu & Jordan irradiance model." },
+      { property: "og:title", content: "Solar Panel Tilt Optimizer" },
+      { property: "og:description", content: "Interactive 3D simulator: PSO optimizes panel tilt hour-by-hour as the sun moves." },
     ],
   }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const INITIAL: SimParams = {
+  rows: 5,
+  iterations: 30,
+  manualTilt: 25,
+  useManual: false,
+  time: 12,
+  playing: true,
+  latitude: 13.08,
+  longitude: 80.27,
+  location: "Chennai, India",
+  dayOfYear: 172, // ~June 21
+  cloudiness: 0.15,
+};
+
 function Index() {
+  const [params, setParamsRaw] = useState<SimParams>(INITIAL);
+  const setParams = useCallback(
+    (p: Partial<SimParams>) => setParamsRaw((prev) => ({ ...prev, ...p })),
+    []
+  );
+
+  const [bestTilt, setBestTilt] = useState<number>(20);
+  const [perRowTilt, setPerRowTilt] = useState<number[]>(() => Array(10).fill(20));
+  const [running, setRunning] = useState(false);
+  const [hourly, setHourly] = useState<ReportRow[]>([]);
+
+  /* === Auto-cycle the solar hour === */
+  const rafRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!params.playing) return;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      setParamsRaw((p) => {
+        let t = p.time + dt * 0.6; // ~25s for full day
+        if (t > 19) t = 5;
+        return { ...p, time: t };
+      });
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [params.playing]);
+
+  /* === Live derived solar state === */
+  const live = useMemo(() => {
+    const d = declination(params.dayOfYear);
+    const w = hourAngle(params.time);
+    const a = solarElevation(params.latitude, d, w);
+    const g = solarAzimuth(params.latitude, d, w, a);
+    const f = fitness(
+      params.useManual ? params.manualTilt : bestTilt,
+      params.time,
+      params.latitude,
+      params.dayOfYear,
+      params.cloudiness
+    );
+    return { delta: d, omega: w, alpha: a, gamma: g, f };
+  }, [params, bestTilt]);
+
+  /* === Continuous "soft tracking" — fast micro-PSO every second to smoothly chase optimum === */
+  useEffect(() => {
+    if (params.useManual) return;
+    const id = setInterval(() => {
+      const res = runPSO(
+        { ...DEFAULT_PSO, numParticles: params.rows * 10, iterations: 6 },
+        params.time,
+        params.latitude,
+        params.dayOfYear,
+        params.cloudiness
+      );
+      setBestTilt(res.bestTilt);
+      // Stagger per-row tilt with a tiny offset to feel "flock-like" (cohesion + jitter)
+      setPerRowTilt((prev) => {
+        const next = [...prev];
+        for (let i = 0; i < 10; i++) {
+          const jitter = Math.sin(i * 0.7 + params.time) * 1.2;
+          next[i] = res.bestTilt + jitter;
+        }
+        return next;
+      });
+    }, 700);
+    return () => clearInterval(id);
+  }, [params.useManual, params.rows, params.latitude, params.dayOfYear, params.cloudiness, params.time]);
+
+  /* === Sweep: E vs tilt at current hour === */
+  const sweep = useMemo(() => {
+    const out: { tilt: number; energy: number }[] = [];
+    for (let b = -45; b <= 45; b += 2) {
+      const e = fitness(b, params.time, params.latitude, params.dayOfYear, params.cloudiness).E;
+      out.push({ tilt: b, energy: e });
+    }
+    return out;
+  }, [params.time, params.latitude, params.dayOfYear, params.cloudiness]);
+
+  /* === Full-day report runner === */
+  const runFullDay = useCallback(() => {
+    setRunning(true);
+    setTimeout(() => {
+      const rows: ReportRow[] = [];
+      const dateStr = dayNumToDate(params.dayOfYear).toISOString().slice(0, 10);
+      const N = params.rows * 10;
+      for (let h = 6; h <= 18; h++) {
+        const res = runPSO(
+          { ...DEFAULT_PSO, numParticles: N, iterations: params.iterations },
+          h,
+          params.latitude,
+          params.dayOfYear,
+          params.cloudiness
+        );
+        const az = solarAzimuth(
+          params.latitude,
+          declination(params.dayOfYear),
+          hourAngle(h),
+          solarElevation(params.latitude, declination(params.dayOfYear), hourAngle(h))
+        );
+        rows.push({
+          hour: h,
+          date: dateStr,
+          tilt: res.bestTilt,
+          energy: res.bestEnergy,
+          efficiency: PANEL_EFFICIENCY,
+          iterations: params.iterations,
+          azimuth: az,
+          fitness: res.bestEnergy,
+        });
+      }
+      setHourly(rows);
+      setRunning(false);
+      toast.success("PSO complete — 13 hourly optima found", {
+        description: `${N} particles · ${params.iterations} iterations × 13 hours`,
+      });
+    }, 30);
+  }, [params.rows, params.iterations, params.latitude, params.dayOfYear, params.cloudiness]);
+
+  // Initial run
+  useEffect(() => { runFullDay(); /* eslint-disable-next-line */ }, []);
+
+  const reset = () => setParamsRaw(INITIAL);
+
+  const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
+  const totalPanels = params.rows * 10;
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen p-4 lg:p-6">
+      <Toaster richColors theme="dark" position="bottom-right" />
+
+      {/* === Header === */}
+      <header className="mb-5 flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-primary to-[oklch(0.78_0.2_55)] flex items-center justify-center shadow-[var(--shadow-glow)]">
+            <Sun className="h-6 w-6 text-primary-foreground" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-display font-bold tracking-tight">
+              Solar Tilt Optimizer
+            </h1>
+            <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+              <Bird className="h-3 w-3" /> Bird flocking
+              <span className="opacity-30">·</span>
+              <Fish className="h-3 w-3" /> Fish schooling
+              <span className="opacity-30">·</span>
+              Particle Swarm Optimization · Liu &amp; Jordan model
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <div className="px-3 py-1.5 rounded-full glass-card font-mono">
+            📍 {params.location} · φ {params.latitude.toFixed(2)}°
+          </div>
+          <div className="px-3 py-1.5 rounded-full glass-card font-mono">
+            δ {live.delta.toFixed(2)}° · ω {live.omega.toFixed(1)}°
+          </div>
+        </div>
+      </header>
+
+      {/* === Main grid === */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-3">
+          <ControlPanel
+            params={params}
+            setParams={setParams}
+            onRunPSO={runFullDay}
+            onReset={reset}
+            running={running}
+          />
+        </div>
+
+        <div className="lg:col-span-6">
+          <div className="glass-card rounded-2xl overflow-hidden h-[560px] relative">
+            <Scene3D
+              rows={params.rows}
+              tilts={perRowTilt}
+              time={params.time}
+              latitude={params.latitude}
+              dayOfYear={params.dayOfYear}
+              bestTilt={tiltUsed}
+            />
+            <div className="absolute top-3 left-3 flex flex-col gap-1 pointer-events-none">
+              <div className="px-2.5 py-1 rounded-md bg-background/60 backdrop-blur border border-border text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                3D viewport · drag to orbit
+              </div>
+            </div>
+            <div className="absolute bottom-3 right-3 pointer-events-none">
+              <div className="px-3 py-1.5 rounded-md bg-background/70 backdrop-blur border border-border text-xs font-mono">
+                <span className="text-muted-foreground">tilt</span>{" "}
+                <span className="text-primary">{tiltUsed.toFixed(1)}°</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-3">
+          <MetricsPanel
+            bestTilt={tiltUsed}
+            energyPerPanel={live.f.E}
+            totalPanels={totalPanels}
+            totalEnergy={live.f.E * totalPanels}
+            efficiency={PANEL_EFFICIENCY}
+            iterations={params.iterations}
+            azimuth={live.gamma}
+            elevation={live.alpha}
+            cloudFactor={live.f.weather.Cf}
+          />
+        </div>
+      </div>
+
+      {/* === Charts === */}
+      <div className="mt-4">
+        <Charts sweep={sweep} hourly={hourly} />
+      </div>
+
+      {/* === Report Table === */}
+      <div className="mt-4">
+        <ReportTable rows={hourly} totalPanels={totalPanels} />
+      </div>
+
+      {/* === Factors === */}
+      <div className="mt-4">
+        <FactorsSection />
+      </div>
+
+      <footer className="mt-6 text-center text-[11px] text-muted-foreground">
+        Simulator foundation · PSO (w=0.7298, c₁=c₂=2.05) · Liu &amp; Jordan isotropic sky model ·
+        ρg=0.20 · A=1.90372 m² · η=24%
+      </footer>
     </div>
   );
+}
+
+function dayNumToDate(n: number) {
+  const d = new Date(new Date().getFullYear(), 0, 1);
+  d.setDate(n);
+  return d;
 }
