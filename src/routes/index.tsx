@@ -226,13 +226,29 @@ function Index() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 text-xs flex-wrap">
           <div className="px-3 py-1.5 rounded-full glass-card font-mono">
             📍 {params.location} · φ {params.latitude.toFixed(2)}°
           </div>
           <div className="px-3 py-1.5 rounded-full glass-card font-mono">
             δ {live.delta.toFixed(2)}° · ω {live.omega.toFixed(1)}°
           </div>
+          {nasaInfo && !nasaInfo.loading && (
+            <div className="px-3 py-1.5 rounded-full bg-primary/15 border border-primary/40 font-mono text-primary">
+              🛰 NASA POWER · {nasaInfo.date}
+            </div>
+          )}
+          {nasaInfo ? (
+            <Button size="sm" variant="ghost" onClick={clearNasa} disabled={nasaInfo.loading} className="h-8">
+              {nasaInfo.loading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Satellite className="h-3 w-3 mr-1" />}
+              {nasaInfo.loading ? "Fetching…" : "Use modeled data"}
+            </Button>
+          ) : (
+            <Button size="sm" onClick={loadNasa} className="h-8 bg-primary/90 hover:bg-primary">
+              <Satellite className="h-3 w-3 mr-1" />
+              Fetch NASA POWER data
+            </Button>
+          )}
         </div>
       </header>
 
