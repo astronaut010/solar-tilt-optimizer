@@ -12,6 +12,8 @@ interface SceneProps {
   latitude: number;
   dayOfYear: number;
   bestTilt: number;
+  selected?: { row: number; col: number } | null;
+  onSelect?: (sel: { row: number; col: number } | null) => void;
 }
 
 const PANEL_W = 1.8;
