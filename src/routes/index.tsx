@@ -14,8 +14,11 @@ import {
   solarElevation,
   solarAzimuth,
   PANEL_EFFICIENCY,
+  setRealHourlyWeather,
 } from "@/lib/solar";
-import { Sun, Github, Bird, Fish } from "lucide-react";
+import { fetchNasaPowerHourly } from "@/lib/nasa";
+import { Sun, Github, Bird, Fish, Satellite, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Toaster, toast } from "sonner";
 
 export const Route = createFileRoute("/")({
