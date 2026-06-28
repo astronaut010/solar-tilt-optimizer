@@ -122,3 +122,11 @@ export function ReportTable({ rows, totalPanels, latitude, longitude, location }
     </Card>
   );
 }
+
+function f(n: number, digits = 2) {
+  if (!Number.isFinite(n)) return "";
+  return n.toFixed(digits);
+}
+function q(s: string) {
+  return `"${(s ?? "").replace(/"/g, '""')}"`;
+}
