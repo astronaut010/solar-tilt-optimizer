@@ -289,10 +289,12 @@ function Index() {
               latitude={params.latitude}
               dayOfYear={params.dayOfYear}
               bestTilt={tiltUsed}
+              selected={selected}
+              onSelect={setSelected}
             />
             <div className="absolute top-3 left-3 flex flex-col gap-1 pointer-events-none">
               <div className="px-2.5 py-1 rounded-md bg-background/60 backdrop-blur border border-border text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-                3D viewport · drag to orbit
+                3D viewport · click a panel · drag to orbit
               </div>
             </div>
             <div className="absolute bottom-3 right-3 pointer-events-none">
@@ -301,6 +303,34 @@ function Index() {
                 <span className="text-primary">{tiltUsed.toFixed(1)}°</span>
               </div>
             </div>
+            {selected && selectedInfo && (
+              <div className="absolute top-3 right-3 pointer-events-auto w-64 rounded-xl bg-background/85 backdrop-blur-md border border-primary/40 shadow-[var(--shadow-glow)] p-3 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="font-semibold text-primary uppercase tracking-wider text-[10px]">
+                    Panel R{selected.row + 1} · C{selected.col + 1}
+                  </div>
+                  <button
+                    onClick={() => setSelected(null)}
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label="Close"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+                <PanelStat label="Tilt β" value={`${selectedInfo.tilt.toFixed(1)}°`} accent />
+                <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} />
+                <PanelStat label="Irradiance Ht" value={`${selectedInfo.f.Ht.toFixed(0)} W/m²`} />
+                <PanelStat label="Beam factor Rb" value={selectedInfo.f.Rb.toFixed(2)} />
+                <PanelStat label="cos θ" value={selectedInfo.f.cosTheta.toFixed(2)} />
+                <PanelStat label="Cloud Cf" value={selectedInfo.f.weather.Cf.toFixed(2)} />
+                <PanelStat label="GHI" value={`${selectedInfo.f.weather.H.toFixed(0)} W/m²`} />
+                <PanelStat label="DHI" value={`${selectedInfo.f.weather.Hd.toFixed(0)} W/m²`} />
+                <PanelStat label="Hb (beam)" value={`${selectedInfo.f.weather.Hb.toFixed(0)} W/m²`} />
+                <div className="pt-1 text-[10px] text-muted-foreground border-t border-border/40">
+                  Source: {getRealWeatherSource() ?? "Modeled (Liu & Jordan)"}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
