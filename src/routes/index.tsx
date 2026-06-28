@@ -58,6 +58,30 @@ function Index() {
   const [perRowTilt, setPerRowTilt] = useState<number[]>(() => Array(10).fill(20));
   const [running, setRunning] = useState(false);
   const [hourly, setHourly] = useState<ReportRow[]>([]);
+  const [nasaInfo, setNasaInfo] = useState<{ date: string; loading: boolean } | null>(null);
+
+  const loadNasa = useCallback(async () => {
+    setNasaInfo({ date: "", loading: true });
+    try {
+      const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
+      setRealHourlyWeather(r.hours, r.source);
+      setNasaInfo({ date: r.date, loading: false });
+      toast.success("NASA POWER data loaded", {
+        description: `Hourly GHI/DNI/DHI for ${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
+      });
+    } catch (e: unknown) {
+      setRealHourlyWeather(null, null);
+      setNasaInfo(null);
+      const msg = e instanceof Error ? e.message : String(e);
+      toast.error("NASA POWER fetch failed", { description: msg });
+    }
+  }, [params.latitude, params.longitude, params.dayOfYear]);
+
+  const clearNasa = useCallback(() => {
+    setRealHourlyWeather(null, null);
+    setNasaInfo(null);
+    toast.message("Switched back to modeled (Liu & Jordan) data");
+  }, []);
 
   /* === Auto-cycle the solar hour === */
   const rafRef = useRef<number | null>(null);
