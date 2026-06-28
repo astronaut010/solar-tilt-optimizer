@@ -158,6 +158,7 @@ export function Scene3D({ rows, cols = 10, tilts, time, latitude, dayOfYear: doy
       camera={{ position: [22, 14, 22], fov: 45 }}
       gl={{ antialias: true, alpha: false }}
       dpr={[1, 2]}
+      onPointerMissed={() => onSelect?.(null)}
     >
       <color attach="background" args={["#0d1224"]} />
       <fog attach="fog" args={["#0d1224", 35, 90]} />
