@@ -99,6 +99,21 @@ export interface HourlyWeather {
   Cf: number; // cloud factor (0..1)
 }
 
+/* ---- Optional real-data override (e.g. NASA POWER) ---------- */
+let _realHourly: Record<number, HourlyWeather> | null = null;
+let _realSource: string | null = null;
+
+export function setRealHourlyWeather(
+  hours: Record<number, HourlyWeather> | null,
+  source: string | null = null,
+) {
+  _realHourly = hours;
+  _realSource = source;
+}
+export function getRealWeatherSource(): string | null {
+  return _realSource;
+}
+
 /** Synthetic but physically-reasonable hourly weather, latitude/day aware */
 export function getHourlyWeather(
   t: number,
@@ -106,6 +121,22 @@ export function getHourlyWeather(
   n: number,
   cloudiness = 0.15,
 ): HourlyWeather {
+  // Real data takes priority when loaded — linear interp between integer hours.
+  if (_realHourly) {
+    const lo = Math.max(0, Math.min(23, Math.floor(t)));
+    const hi = Math.max(0, Math.min(23, Math.ceil(t)));
+    const a = _realHourly[lo];
+    const b = _realHourly[hi] ?? a;
+    if (a && b) {
+      const f = t - lo;
+      return {
+        H:  a.H  * (1 - f) + b.H  * f,
+        Hb: a.Hb * (1 - f) + b.Hb * f,
+        Hd: a.Hd * (1 - f) + b.Hd * f,
+        Cf: a.Cf * (1 - f) + b.Cf * f,
+      };
+    }
+  }
   const delta = declination(n);
   const H_ang = hourAngle(t);
   const alpha = solarElevation(phi, delta, H_ang);
