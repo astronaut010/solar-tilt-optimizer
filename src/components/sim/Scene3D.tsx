@@ -21,34 +21,53 @@ const PANEL_H = 1.1;
 const PANEL_SPACING_X = 2.4;
 const PANEL_SPACING_Z = 3.0;
 
-function Panel({ tilt, position }: { tilt: number; position: [number, number, number] }) {
+function Panel({
+  tilt,
+  position,
+  selected,
+  onClick,
+}: {
+  tilt: number;
+  position: [number, number, number];
+  selected?: boolean;
+  onClick?: (e: { stopPropagation: () => void }) => void;
+}) {
   const ref = useRef<THREE.Group>(null);
-  // Smooth tilt — interpolate toward target each frame
   useFrame(() => {
     if (!ref.current) return;
     const target = deg(tilt);
     ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, target, 0.12);
   });
   return (
-    <group position={position}>
-      {/* Mounting post */}
+    <group
+      position={position}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.(e);
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = "auto";
+      }}
+    >
       <mesh position={[0, 0.35, 0]} castShadow>
         <cylinderGeometry args={[0.06, 0.08, 0.7, 12]} />
         <meshStandardMaterial color="#5a6478" metalness={0.7} roughness={0.4} />
       </mesh>
       <group ref={ref} position={[0, 0.75, 0]}>
-        {/* Panel face */}
         <mesh castShadow receiveShadow>
           <boxGeometry args={[PANEL_W, 0.04, PANEL_H]} />
           <meshStandardMaterial
-            color="#60a5fa"
+            color={selected ? "#fbbf24" : "#60a5fa"}
             metalness={0.6}
             roughness={0.25}
-            emissive="#3b82f6"
-            emissiveIntensity={0.35}
+            emissive={selected ? "#f59e0b" : "#3b82f6"}
+            emissiveIntensity={selected ? 0.9 : 0.35}
           />
         </mesh>
-        {/* Cell grid pattern */}
         {Array.from({ length: 6 }).map((_, i) => (
           <mesh key={`v${i}`} position={[-PANEL_W / 2 + 0.15 + i * (PANEL_W - 0.3) / 5, 0.022, 0]}>
             <boxGeometry args={[0.01, 0.001, PANEL_H - 0.1]} />
@@ -61,10 +80,15 @@ function Panel({ tilt, position }: { tilt: number; position: [number, number, nu
             <meshBasicMaterial color="#3a4a7e" />
           </mesh>
         ))}
-        {/* Frame */}
         <mesh>
           <boxGeometry args={[PANEL_W + 0.06, 0.05, PANEL_H + 0.06]} />
-          <meshStandardMaterial color="#8a93a8" metalness={0.9} roughness={0.3} transparent opacity={0.35} />
+          <meshStandardMaterial
+            color={selected ? "#fde68a" : "#8a93a8"}
+            metalness={0.9}
+            roughness={0.3}
+            transparent
+            opacity={selected ? 0.7 : 0.35}
+          />
         </mesh>
       </group>
     </group>
