@@ -205,10 +205,19 @@ function Index() {
   // Initial run
   useEffect(() => { runFullDay(); /* eslint-disable-next-line */ }, []);
 
-  const reset = () => setParamsRaw(INITIAL);
+  const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
 
   const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
   const totalPanels = params.rows * 10;
+
+  /* === Selected panel state === */
+  const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
+  const selectedInfo = useMemo(() => {
+    if (!selected) return null;
+    const panelTilt = perRowTilt[selected.row] ?? tiltUsed;
+    const f = fitness(panelTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness);
+    return { tilt: panelTilt, f };
+  }, [selected, perRowTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, tiltUsed]);
 
   return (
     <div className="min-h-screen p-4 lg:p-6">
