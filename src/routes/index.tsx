@@ -383,3 +383,12 @@ function dayNumToDate(n: number) {
   d.setDate(n);
   return d;
 }
+
+function PanelStat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="flex justify-between items-baseline">
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className={`font-mono ${accent ? "text-primary text-sm" : "text-foreground"}`}>{value}</span>
+    </div>
+  );
+}
