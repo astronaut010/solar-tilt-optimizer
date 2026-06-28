@@ -199,7 +199,16 @@ export function Scene3D({ rows, cols = 10, tilts, time, latitude, dayOfYear: doy
           Array.from({ length: cols }).map((_, c) => {
             const x = (c - (cols - 1) / 2) * PANEL_SPACING_X;
             const z = (r - (rows - 1) / 2) * PANEL_SPACING_Z;
-            return <Panel key={`${r}-${c}`} tilt={tilts[r] ?? bestTilt} position={[x, 0, z]} />;
+            const isSel = selected?.row === r && selected?.col === c;
+            return (
+              <Panel
+                key={`${r}-${c}`}
+                tilt={tilts[r] ?? bestTilt}
+                position={[x, 0, z]}
+                selected={isSel}
+                onClick={() => onSelect?.({ row: r, col: c })}
+              />
+            );
           })
         )}
         <OrbitControls
