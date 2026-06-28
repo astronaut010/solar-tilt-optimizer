@@ -39,11 +39,11 @@ function Panel({ tilt, position }: { tilt: number; position: [number, number, nu
         <mesh castShadow receiveShadow>
           <boxGeometry args={[PANEL_W, 0.04, PANEL_H]} />
           <meshStandardMaterial
-            color="#1a2a5e"
-            metalness={0.85}
-            roughness={0.15}
-            emissive="#0a1638"
-            emissiveIntensity={0.25}
+            color="#60a5fa"
+            metalness={0.6}
+            roughness={0.25}
+            emissive="#3b82f6"
+            emissiveIntensity={0.35}
           />
         </mesh>
         {/* Cell grid pattern */}
