@@ -172,12 +172,11 @@ function Index() {
           params.dayOfYear,
           params.cloudiness
         );
-        const az = solarAzimuth(
-          params.latitude,
-          declination(params.dayOfYear),
-          hourAngle(h),
-          solarElevation(params.latitude, declination(params.dayOfYear), hourAngle(h))
-        );
+        const delta = declination(params.dayOfYear);
+        const omega = hourAngle(h);
+        const el = solarElevation(params.latitude, delta, omega);
+        const az = solarAzimuth(params.latitude, delta, omega, el);
+        const w = getHourlyWeather(h, params.latitude, params.dayOfYear, params.cloudiness);
         rows.push({
           hour: h,
           date: dateStr,
@@ -187,6 +186,12 @@ function Index() {
           iterations: params.iterations,
           azimuth: az,
           fitness: res.bestEnergy,
+          elevation: el,
+          ghi: w.H,
+          dni: w.Hb,
+          dhi: w.Hd,
+          cloudFactor: w.Cf,
+          dataSource: getRealWeatherSource() ?? "Modeled (Liu & Jordan)",
         });
       }
       setHourly(rows);
