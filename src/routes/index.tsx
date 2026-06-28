@@ -14,8 +14,11 @@ import {
   solarElevation,
   solarAzimuth,
   PANEL_EFFICIENCY,
+  setRealHourlyWeather,
 } from "@/lib/solar";
-import { Sun, Github, Bird, Fish } from "lucide-react";
+import { fetchNasaPowerHourly } from "@/lib/nasa";
+import { Sun, Github, Bird, Fish, Satellite, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Toaster, toast } from "sonner";
 
 export const Route = createFileRoute("/")({
@@ -55,6 +58,30 @@ function Index() {
   const [perRowTilt, setPerRowTilt] = useState<number[]>(() => Array(10).fill(20));
   const [running, setRunning] = useState(false);
   const [hourly, setHourly] = useState<ReportRow[]>([]);
+  const [nasaInfo, setNasaInfo] = useState<{ date: string; loading: boolean } | null>(null);
+
+  const loadNasa = useCallback(async () => {
+    setNasaInfo({ date: "", loading: true });
+    try {
+      const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
+      setRealHourlyWeather(r.hours, r.source);
+      setNasaInfo({ date: r.date, loading: false });
+      toast.success("NASA POWER data loaded", {
+        description: `Hourly GHI/DNI/DHI for ${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
+      });
+    } catch (e: unknown) {
+      setRealHourlyWeather(null, null);
+      setNasaInfo(null);
+      const msg = e instanceof Error ? e.message : String(e);
+      toast.error("NASA POWER fetch failed", { description: msg });
+    }
+  }, [params.latitude, params.longitude, params.dayOfYear]);
+
+  const clearNasa = useCallback(() => {
+    setRealHourlyWeather(null, null);
+    setNasaInfo(null);
+    toast.message("Switched back to modeled (Liu & Jordan) data");
+  }, []);
 
   /* === Auto-cycle the solar hour === */
   const rafRef = useRef<number | null>(null);
@@ -199,13 +226,29 @@ function Index() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-2 text-xs flex-wrap">
           <div className="px-3 py-1.5 rounded-full glass-card font-mono">
             📍 {params.location} · φ {params.latitude.toFixed(2)}°
           </div>
           <div className="px-3 py-1.5 rounded-full glass-card font-mono">
             δ {live.delta.toFixed(2)}° · ω {live.omega.toFixed(1)}°
           </div>
+          {nasaInfo && !nasaInfo.loading && (
+            <div className="px-3 py-1.5 rounded-full bg-primary/15 border border-primary/40 font-mono text-primary">
+              🛰 NASA POWER · {nasaInfo.date}
+            </div>
+          )}
+          {nasaInfo ? (
+            <Button size="sm" variant="ghost" onClick={clearNasa} disabled={nasaInfo.loading} className="h-8">
+              {nasaInfo.loading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Satellite className="h-3 w-3 mr-1" />}
+              {nasaInfo.loading ? "Fetching…" : "Use modeled data"}
+            </Button>
+          ) : (
+            <Button size="sm" onClick={loadNasa} className="h-8 bg-primary/90 hover:bg-primary">
+              <Satellite className="h-3 w-3 mr-1" />
+              Fetch NASA POWER data
+            </Button>
+          )}
         </div>
       </header>
 
