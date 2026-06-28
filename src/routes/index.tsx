@@ -356,7 +356,13 @@ function Index() {
 
       {/* === Report Table === */}
       <div className="mt-4">
-        <ReportTable rows={hourly} totalPanels={totalPanels} />
+        <ReportTable
+          rows={hourly}
+          totalPanels={totalPanels}
+          latitude={params.latitude}
+          longitude={params.longitude}
+          location={params.location}
+        />
       </div>
 
       {/* === Factors === */}
