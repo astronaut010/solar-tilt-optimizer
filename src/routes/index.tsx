@@ -210,6 +210,23 @@ function Index() {
   const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
   const totalPanels = params.rows * 10;
 
+  /* === Monthly optimal tilt (noon, 15th of each month) === */
+  const monthly = useMemo(() => {
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const day15s = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349];
+    const N = params.rows * 10;
+    return monthNames.map((m, i) => {
+      const res = runPSO(
+        { ...DEFAULT_PSO, numParticles: N, iterations: params.iterations },
+        12,
+        params.latitude,
+        day15s[i],
+        params.cloudiness
+      );
+      return { month: m, tilt: res.bestTilt, dayOfYear: day15s[i] };
+    });
+  }, [params.rows, params.iterations, params.latitude, params.cloudiness]);
+
   /* === Selected panel state === */
   const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
   const selectedInfo = useMemo(() => {
@@ -351,7 +368,7 @@ function Index() {
 
       {/* === Charts === */}
       <div className="mt-4">
-        <Charts sweep={sweep} hourly={hourly} />
+        <Charts sweep={sweep} hourly={hourly} monthly={monthly} />
       </div>
 
       {/* === Report Table === */}
