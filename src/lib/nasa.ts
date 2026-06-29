@@ -48,12 +48,30 @@ export async function fetchNasaPowerHourly(
   longitude: number,
   dayOfYear: number,
 ): Promise<NasaFetchResult> {
-  // POWER hourly has ~3-day latency — use a date safely in the past.
+  // POWER hourly has ~3-day latency. Try current year first; if NASA has no
+  // data (future date / unreleased), retry with previous year same day.
   const today = new Date();
-  const requested = dayOfYearToDate(dayOfYear, today.getUTCFullYear());
   const cutoff = new Date(today);
   cutoff.setUTCDate(cutoff.getUTCDate() - 4);
-  const date = requested > cutoff ? new Date(cutoff) : requested;
+  const years = [today.getUTCFullYear(), today.getUTCFullYear() - 1];
+  let lastErr: unknown = null;
+  for (const yr of years) {
+    let d = dayOfYearToDate(dayOfYear, yr);
+    if (d > cutoff) d = new Date(cutoff);
+    try {
+      return await fetchSingleDay(latitude, longitude, d);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("NASA POWER: no data available");
+}
+
+async function fetchSingleDay(
+  latitude: number,
+  longitude: number,
+  date: Date,
+): Promise<NasaFetchResult> {
   const stamp = ymd(date);
 
   const url =
