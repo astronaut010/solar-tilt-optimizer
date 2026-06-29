@@ -115,8 +115,10 @@ function Index() {
         const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
         setRealHourlyWeather(r.hours, r.source);
         setNasaInfo({ date: r.date, loading: false });
-        toast.success("NASA POWER refreshed", {
-          description: `${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
+        const yr = r.date.slice(0, 4);
+        const isFallback = Number(yr) < new Date().getUTCFullYear();
+        toast.success(isFallback ? `NASA POWER · ${yr} historical data` : "NASA POWER refreshed", {
+          description: `${r.date} @ ${params.latitude.toFixed(3)}, ${params.longitude.toFixed(3)}${isFallback ? " (live data not yet released, using same DOY from previous year)" : ""}`,
         });
       } catch (e) {
         setRealHourlyWeather(null, null);
