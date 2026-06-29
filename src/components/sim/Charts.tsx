@@ -10,9 +10,16 @@ interface HourlyRow {
   fitness: number;
 }
 
+interface MonthlyRow {
+  month: string;
+  tilt: number;
+  dayOfYear: number;
+}
+
 interface Props {
   sweep: { tilt: number; energy: number }[];      // E vs tilt at current hour
   hourly: HourlyRow[];                              // hourly schedule across day
+  monthly: MonthlyRow[];                            // optimal tilt per month
 }
 
 const tooltipStyle = {
@@ -22,7 +29,7 @@ const tooltipStyle = {
   fontSize: 11,
 };
 
-export function Charts({ sweep, hourly }: Props) {
+export function Charts({ sweep, hourly, monthly }: Props) {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <ChartCard title="Energy vs Tilt Angle" subtitle="Fitness landscape · current hour">
@@ -55,15 +62,24 @@ export function Charts({ sweep, hourly }: Props) {
         </ResponsiveContainer>
       </ChartCard>
 
-      <ChartCard title="Fitness vs Time" subtitle="PSO global best per hour">
+      <ChartCard title="Tilt vs Month" subtitle="Optimal noon tilt across the year">
         <ResponsiveContainer width="100%" height={200}>
-          <LineChart data={hourly} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+          <LineChart data={monthly} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
             <CartesianGrid stroke="oklch(1 0 0 / 6%)" />
-            <XAxis dataKey="hour" stroke="oklch(0.7 0.02 250)" fontSize={10} tickFormatter={(v) => `${v}h`} />
-            <YAxis stroke="oklch(0.7 0.02 250)" fontSize={10} />
-            <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [v.toFixed(2), "fitness"]} labelFormatter={(l) => `${l}:00`} />
-            <Line type="monotone" dataKey="fitness" stroke="var(--color-chart-4)" strokeWidth={2} dot={false} />
-            <Line type="monotone" dataKey="tilt" stroke="var(--color-chart-3)" strokeWidth={1.5} dot={false} strokeDasharray="4 3" />
+            <XAxis dataKey="month" stroke="oklch(0.7 0.02 250)" fontSize={10} />
+            <YAxis stroke="oklch(0.7 0.02 250)" fontSize={10} tickFormatter={(v) => `${v}°`} />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              formatter={(v: number) => [`${v.toFixed(1)}°`, "Optimal tilt"]}
+              labelFormatter={(l) => `${l}`}
+            />
+            <Line
+              type="monotone"
+              dataKey="tilt"
+              stroke="var(--color-chart-4)"
+              strokeWidth={2}
+              dot={{ r: 3, fill: "var(--color-chart-4)" }}
+            />
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>
