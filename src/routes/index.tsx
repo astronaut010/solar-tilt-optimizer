@@ -368,7 +368,7 @@ function Index() {
 
       {/* === Charts === */}
       <div className="mt-4">
-        <Charts sweep={sweep} hourly={hourly} />
+        <Charts sweep={sweep} hourly={hourly} monthly={monthly} />
       </div>
 
       {/* === Report Table === */}
