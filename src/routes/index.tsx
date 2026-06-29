@@ -106,6 +106,31 @@ function Index() {
     };
   }, [params.playing]);
 
+  /* === Auto-fetch NASA + recompute whenever location/day change === */
+  const autoRunRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (autoRunRef.current) window.clearTimeout(autoRunRef.current);
+    autoRunRef.current = window.setTimeout(async () => {
+      try {
+        const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
+        setRealHourlyWeather(r.hours, r.source);
+        setNasaInfo({ date: r.date, loading: false });
+        toast.success("NASA POWER refreshed", {
+          description: `${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
+        });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        toast.error("NASA fetch failed — using modeled data", { description: msg });
+      } finally {
+        runFullDay();
+      }
+    }, 600);
+    return () => {
+      if (autoRunRef.current) window.clearTimeout(autoRunRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.latitude, params.longitude, params.dayOfYear, params.cloudiness, params.rows, params.iterations]);
+
   /* === Live derived solar state === */
   const live = useMemo(() => {
     const d = declination(params.dayOfYear);
@@ -202,8 +227,7 @@ function Index() {
     }, 30);
   }, [params.rows, params.iterations, params.latitude, params.dayOfYear, params.cloudiness]);
 
-  // Initial run
-  useEffect(() => { runFullDay(); /* eslint-disable-next-line */ }, []);
+  // Initial run handled by auto-fetch effect above
 
   const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
 
