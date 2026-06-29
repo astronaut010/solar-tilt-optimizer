@@ -77,14 +77,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "SOLAR TILT OPTIMIZER" },
+      { name: "description", content: "PSO helps solar panels intelligently search for the best angle to capture maximum sunlight and produce maximum electricity." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "SOLAR TILT OPTIMIZER" },
+      { property: "og:description", content: "PSO helps solar panels intelligently search for the best angle to capture maximum sunlight and produce maximum electricity." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "SOLAR TILT OPTIMIZER" },
+      { name: "twitter:description", content: "PSO helps solar panels intelligently search for the best angle to capture maximum sunlight and produce maximum electricity." },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/cJ2RPcaU3tgSuW7jHSfRBWlVKUu2/social-images/social-1782735204132-Screenshot_2026-06-29_174316.webp" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/cJ2RPcaU3tgSuW7jHSfRBWlVKUu2/social-images/social-1782735204132-Screenshot_2026-06-29_174316.webp" },
     ],
     links: [
       {
