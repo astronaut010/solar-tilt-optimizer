@@ -49,15 +49,21 @@ export async function fetchNasaPowerHourly(
   dayOfYear: number,
 ): Promise<NasaFetchResult> {
   // POWER hourly has ~3-day latency. Try current year first; if NASA has no
-  // data (future date / unreleased), retry with previous year same day.
+  // data (future / unreleased), walk back up to 3 previous years for the same
+  // day-of-year at the SAME latitude/longitude.
   const today = new Date();
   const cutoff = new Date(today);
   cutoff.setUTCDate(cutoff.getUTCDate() - 4);
-  const years = [today.getUTCFullYear(), today.getUTCFullYear() - 1];
+  const thisYear = today.getUTCFullYear();
+  const years = [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
   let lastErr: unknown = null;
   for (const yr of years) {
     let d = dayOfYearToDate(dayOfYear, yr);
-    if (d > cutoff) d = new Date(cutoff);
+    if (d > cutoff) {
+      // future date — skip current year, jump straight to last year same DOY
+      if (yr === thisYear) continue;
+      d = new Date(cutoff);
+    }
     try {
       return await fetchSingleDay(latitude, longitude, d);
     } catch (e) {
