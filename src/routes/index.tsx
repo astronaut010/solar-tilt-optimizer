@@ -227,8 +227,7 @@ function Index() {
     }, 30);
   }, [params.rows, params.iterations, params.latitude, params.dayOfYear, params.cloudiness]);
 
-  // Initial run
-  useEffect(() => { runFullDay(); /* eslint-disable-next-line */ }, []);
+  // Initial run handled by auto-fetch effect above
 
   const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
 
