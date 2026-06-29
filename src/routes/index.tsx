@@ -119,6 +119,8 @@ function Index() {
           description: `${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
         });
       } catch (e) {
+        setRealHourlyWeather(null, null);
+        setNasaInfo(null);
         const msg = e instanceof Error ? e.message : String(e);
         toast.error("NASA fetch failed — using modeled data", { description: msg });
       } finally {
