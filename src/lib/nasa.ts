@@ -74,12 +74,14 @@ export async function fetchNasaPowerHourly(
   const cld = p.CLOUD_AMT          ?? {};
 
   const hours: NasaHourMap = {};
+  let validCount = 0;
   for (let h = 0; h < 24; h++) {
     const key = `${stamp}${String(h).padStart(2, "0")}`;
     const G = clean(ghi[key]);
     const DNI = clean(dni[key]);
     const Hd = clean(dhi[key]);
     const cloudPct = clean(cld[key]);
+    if (G != null || Hd != null) validCount++;
     // Beam horizontal Hb = GHI - Hd (clip to 0)
     const Hb = Math.max(0, (G ?? 0) - (Hd ?? 0));
     const Cf = cloudPct != null ? Math.max(0.2, 1 - cloudPct / 100) : 0.85;
@@ -91,6 +93,11 @@ export async function fetchNasaPowerHourly(
       // @ts-expect-error — annotate DNI for callers that want it
       DNI: DNI ?? 0,
     };
+  }
+  if (validCount === 0) {
+    throw new Error(
+      `NASA POWER has no data for ${stamp} at ${latitude.toFixed(2)}, ${longitude.toFixed(2)} (likely future/unreleased date — POWER has ~3-day latency and limited future coverage). Falling back to modeled irradiance.`,
+    );
   }
   return { date: stamp, latitude, longitude, hours, source: "NASA POWER" };
 }
