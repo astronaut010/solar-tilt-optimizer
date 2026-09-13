@@ -9,6 +9,7 @@ export interface ReportRow {
   hour: number;
   date: string;
   tilt: number;
+  panelAzimuth: number; // optimal panel azimuth γp (deg)
   energy: number;     // Wh per panel
   efficiency: number;
   iterations: number;
@@ -41,7 +42,7 @@ export function ReportTable({ rows, totalPanels, latitude, longitude, location }
     const headers = [
       "hour", "date", "location", "latitude", "longitude", "data_source",
       "GHI_Wm2", "DNI_Hb_Wm2", "DHI_Wm2", "cloud_factor",
-      "optimal_tilt_deg", "solar_azimuth_deg", "solar_elevation_deg",
+      "optimal_tilt_deg", "optimal_panel_azimuth_deg", "solar_azimuth_deg", "solar_elevation_deg",
       "energy_per_panel_Wh", "farm_energy_Wh", "pso_fitness",
       "efficiency", "pso_iterations", "total_panels",
     ];
@@ -50,7 +51,7 @@ export function ReportTable({ rows, totalPanels, latitude, longitude, location }
       lines.push([
         r.hour, r.date, q(location), latitude, longitude, q(r.dataSource),
         f(r.ghi), f(r.dni), f(r.dhi), f(r.cloudFactor, 3),
-        f(r.tilt, 2), f(r.azimuth, 1), f(r.elevation, 2),
+        f(r.tilt, 2), f(r.panelAzimuth, 2), f(r.azimuth, 1), f(r.elevation, 2),
         f(r.energy, 2), f(r.energy * totalPanels, 2), f(r.fitness, 4),
         f(r.efficiency, 3), r.iterations, totalPanels,
       ].join(","));
@@ -94,7 +95,8 @@ export function ReportTable({ rows, totalPanels, latitude, longitude, location }
               <TableHead className="text-xs">Time</TableHead>
               <TableHead className="text-xs">Date</TableHead>
               <TableHead className="text-xs text-right">Tilt β</TableHead>
-              <TableHead className="text-xs text-right">Azimuth γs</TableHead>
+              <TableHead className="text-xs text-right">Azimuth γp</TableHead>
+              <TableHead className="text-xs text-right">Solar γs</TableHead>
               <TableHead className="text-xs text-right">E / panel</TableHead>
               <TableHead className="text-xs text-right">Farm E</TableHead>
               <TableHead className="text-xs text-right">η</TableHead>
@@ -107,6 +109,7 @@ export function ReportTable({ rows, totalPanels, latitude, longitude, location }
                 <TableCell>{`${r.hour.toString().padStart(2, "0")}:00`}</TableCell>
                 <TableCell className="text-muted-foreground">{r.date}</TableCell>
                 <TableCell className="text-right text-primary">{r.tilt.toFixed(1)}°</TableCell>
+                <TableCell className="text-right text-accent">{r.panelAzimuth.toFixed(1)}°</TableCell>
                 <TableCell className="text-right">{r.azimuth.toFixed(0)}°</TableCell>
                 <TableCell className="text-right">{r.energy.toFixed(1)} Wh</TableCell>
                 <TableCell className="text-right text-accent">

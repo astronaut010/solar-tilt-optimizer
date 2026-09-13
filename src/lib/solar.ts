@@ -60,6 +60,42 @@ export function cosIncidence(phi: number, delta: number, beta: number, omega: nu
   );
 }
 
+/** Unit panel normal for a dual-axis tracker.
+ *  beta  = tilt about the N–S axis (° , −45 east … +45 west)
+ *  gammaP = azimuth tilt about the E–W axis (° , −60 north … +60 south)
+ *  Frame: x = east, y = up, z = south. */
+export function panelNormal(beta: number, gammaP: number): [number, number, number] {
+  const b = d2r(beta), g = d2r(gammaP);
+  return [-Math.cos(g) * Math.sin(b), Math.cos(g) * Math.cos(b), Math.sin(g)];
+}
+
+/** Unit sun vector from elevation α (°) and azimuth γs (° from north, E=90). */
+export function sunVector(alpha: number, gammaS: number): [number, number, number] {
+  const a = d2r(alpha), g = d2r(gammaS);
+  return [Math.cos(a) * Math.sin(g), Math.sin(a), -Math.cos(a) * Math.cos(g)];
+}
+
+/** Dual-axis cos(θ): incidence on a panel with tilt β and azimuth γp. */
+export function cosIncidenceDual(
+  phi: number,
+  delta: number,
+  beta: number,
+  gammaP: number,
+  omega: number,
+): number {
+  const alpha = solarElevation(phi, delta, omega);
+  const gammaS = solarAzimuth(phi, delta, omega, alpha);
+  const n = panelNormal(beta, gammaP);
+  const s = sunVector(alpha, gammaS);
+  return n[0] * s[0] + n[1] * s[1] + n[2] * s[2];
+}
+
+/** Effective tilt from horizontal for a dual-axis orientation (for sky/ground view factors). */
+export function effectiveTilt(beta: number, gammaP: number): number {
+  const n = panelNormal(beta, gammaP);
+  return r2d(Math.acos(Math.max(-1, Math.min(1, n[1]))));
+}
+
 /** Beam tilt factor Rb = cosθ / cosθz */
 export function beamTiltFactor(cosTheta: number, cosThetaZ: number): number {
   if (cosThetaZ < 0.05) return 0; // sun below horizon — guard
@@ -155,25 +191,34 @@ export function getHourlyWeather(
   return { H: Math.max(0, H), Hb, Hd, Cf };
 }
 
-/** Fitness: hourly energy at a given tilt β */
+/** Fitness: hourly energy for a dual-axis orientation (tilt β, azimuth γp) */
 export function fitness(
   beta: number,
   t: number,
   phi: number,
   n: number,
   cloudiness = 0.15,
-): { E: number; Ht: number; Rb: number; cosTheta: number; weather: HourlyWeather } {
+  gammaP = 0,
+): {
+  E: number;
+  Ht: number;
+  Rb: number;
+  cosTheta: number;
+  betaEff: number;
+  weather: HourlyWeather;
+} {
   const delta = declination(n);
   const omega = hourAngle(t);
   const alpha = solarElevation(phi, delta, omega);
   const thetaZ = solarZenith(alpha);
   const cosThetaZ = Math.cos(d2r(thetaZ));
-  const cosTheta = cosIncidence(phi, delta, beta, omega);
+  const cosTheta = cosIncidenceDual(phi, delta, beta, gammaP, omega);
   const Rb = beamTiltFactor(cosTheta, cosThetaZ);
   const w = getHourlyWeather(t, phi, n, cloudiness);
-  const Ht = totalRadiation(w.Hb, w.Hd, w.H, Rb, beta);
+  const betaEff = effectiveTilt(beta, gammaP);
+  const Ht = totalRadiation(w.Hb, w.Hd, w.H, Rb, betaEff);
   const E = panelEnergy(Ht, w.Cf);
-  return { E, Ht, Rb, cosTheta, weather: w };
+  return { E, Ht, Rb, cosTheta, betaEff, weather: w };
 }
 
 export const deg = (d: number) => d2r(d);

@@ -3,6 +3,7 @@ import { Zap, Sun, Compass, Activity, Gauge, Layers } from "lucide-react";
 
 interface Props {
   bestTilt: number;
+  bestAzimuth: number;
   energyPerPanel: number;     // Wh / hour
   totalPanels: number;
   totalEnergy: number;        // Wh / hour for whole farm
@@ -15,6 +16,7 @@ interface Props {
 
 export function MetricsPanel({
   bestTilt,
+  bestAzimuth,
   energyPerPanel,
   totalPanels,
   totalEnergy,
@@ -33,15 +35,28 @@ export function MetricsPanel({
         </h2>
       </div>
 
-      <div className="rounded-xl border border-border/50 bg-gradient-to-br from-primary/15 to-transparent p-4">
-        <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-          Optimal tilt β*
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl border border-border/50 bg-gradient-to-br from-primary/15 to-transparent p-4">
+          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+            Axis 1 · tilt β*
+          </div>
+          <div className="text-3xl font-display font-bold text-primary glow-text tabular-nums">
+            {bestTilt.toFixed(1)}°
+          </div>
+          <div className="text-xs text-muted-foreground mt-1">
+            −45° east → +45° west
+          </div>
         </div>
-        <div className="text-4xl font-display font-bold text-primary glow-text tabular-nums">
-          {bestTilt.toFixed(1)}°
-        </div>
-        <div className="text-xs text-muted-foreground mt-1">
-          Range −45° (east) → +45° (west)
+        <div className="rounded-xl border border-border/50 bg-gradient-to-br from-accent/15 to-transparent p-4">
+          <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+            Axis 2 · azimuth γp*
+          </div>
+          <div className="text-3xl font-display font-bold text-accent glow-text tabular-nums">
+            {bestAzimuth.toFixed(1)}°
+          </div>
+          <div className="text-xs text-muted-foreground mt-1">
+            −60° north → +60° south
+          </div>
         </div>
       </div>
 

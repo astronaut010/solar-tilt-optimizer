@@ -39,6 +39,7 @@ const INITIAL: SimParams = {
   rows: 5,
   iterations: 30,
   manualTilt: 25,
+  manualAzimuth: 0,
   useManual: false,
   time: 12,
   playing: true,
@@ -57,7 +58,9 @@ function Index() {
   );
 
   const [bestTilt, setBestTilt] = useState<number>(20);
+  const [bestAz, setBestAz] = useState<number>(0);
   const [perRowTilt, setPerRowTilt] = useState<number[]>(() => Array(10).fill(20));
+  const [perRowAz, setPerRowAz] = useState<number[]>(() => Array(10).fill(0));
   const [running, setRunning] = useState(false);
   const [hourly, setHourly] = useState<ReportRow[]>([]);
   const [nasaInfo, setNasaInfo] = useState<{ date: string; loading: boolean } | null>(null);
@@ -146,10 +149,11 @@ function Index() {
       params.time,
       params.latitude,
       params.dayOfYear,
-      params.cloudiness
+      params.cloudiness,
+      params.useManual ? params.manualAzimuth : bestAz
     );
     return { delta: d, omega: w, alpha: a, gamma: g, f };
-  }, [params, bestTilt]);
+  }, [params, bestTilt, bestAz]);
 
   /* === Continuous "soft tracking" — fast micro-PSO every second to smoothly chase optimum === */
   useEffect(() => {
@@ -163,12 +167,21 @@ function Index() {
         params.cloudiness
       );
       setBestTilt(res.bestTilt);
-      // Stagger per-row tilt with a tiny offset to feel "flock-like" (cohesion + jitter)
+      setBestAz(res.bestAzimuth);
+      // Stagger per-row angles with a tiny offset to feel "flock-like" (cohesion + jitter)
       setPerRowTilt((prev) => {
         const next = [...prev];
         for (let i = 0; i < 10; i++) {
           const jitter = Math.sin(i * 0.7 + params.time) * 1.2;
           next[i] = res.bestTilt + jitter;
+        }
+        return next;
+      });
+      setPerRowAz((prev) => {
+        const next = [...prev];
+        for (let i = 0; i < 10; i++) {
+          const jitter = Math.cos(i * 0.55 + params.time) * 1.0;
+          next[i] = res.bestAzimuth + jitter;
         }
         return next;
       });
@@ -179,12 +192,13 @@ function Index() {
   /* === Sweep: E vs tilt at current hour === */
   const sweep = useMemo(() => {
     const out: { tilt: number; energy: number }[] = [];
+    const az = params.useManual ? params.manualAzimuth : bestAz;
     for (let b = -45; b <= 45; b += 2) {
-      const e = fitness(b, params.time, params.latitude, params.dayOfYear, params.cloudiness).E;
+      const e = fitness(b, params.time, params.latitude, params.dayOfYear, params.cloudiness, az).E;
       out.push({ tilt: b, energy: e });
     }
     return out;
-  }, [params.time, params.latitude, params.dayOfYear, params.cloudiness]);
+  }, [params.time, params.latitude, params.dayOfYear, params.cloudiness, params.useManual, params.manualAzimuth, bestAz]);
 
   /* === Full-day report runner === */
   const runFullDay = useCallback(() => {
@@ -210,6 +224,7 @@ function Index() {
           hour: h,
           date: dateStr,
           tilt: res.bestTilt,
+          panelAzimuth: res.bestAzimuth,
           energy: res.bestEnergy,
           efficiency: PANEL_EFFICIENCY,
           iterations: params.iterations,
@@ -259,10 +274,12 @@ function Index() {
   const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
   const selectedInfo = useMemo(() => {
     if (!selected) return null;
-    const panelTilt = perRowTilt[selected.row] ?? tiltUsed;
-    const f = fitness(panelTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness);
-    return { tilt: panelTilt, f };
-  }, [selected, perRowTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, tiltUsed]);
+    const panelTilt = params.useManual ? params.manualTilt : (perRowTilt[selected.row] ?? tiltUsed);
+    const panelAz = params.useManual ? params.manualAzimuth : (perRowAz[selected.row] ?? azUsed);
+    const f = fitness(panelTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, panelAz);
+    return { tilt: panelTilt, azimuth: panelAz, f };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, perRowTilt, perRowAz, params, tiltUsed, azUsed]);
 
   return (
     <div className="min-h-screen p-4 lg:p-6">

@@ -8,10 +8,12 @@ interface SceneProps {
   rows: number;            // 1..10
   cols?: number;           // default 10
   tilts: number[];         // per-row tilt (deg)
+  azimuths?: number[];     // per-row azimuth γp (deg)
   time: number;            // 6..18 (solar hours)
   latitude: number;
   dayOfYear: number;
   bestTilt: number;
+  bestAzimuth?: number;
   selected?: { row: number; col: number } | null;
   onSelect?: (sel: { row: number; col: number } | null) => void;
 }
@@ -23,11 +25,13 @@ const PANEL_SPACING_Z = 3.0;
 
 function Panel({
   tilt,
+  azimuth = 0,
   position,
   selected,
   onClick,
 }: {
   tilt: number;
+  azimuth?: number;
   position: [number, number, number];
   selected?: boolean;
   onClick?: (e: { stopPropagation: () => void }) => void;
@@ -35,8 +39,9 @@ function Panel({
   const ref = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!ref.current) return;
-    const target = deg(tilt);
-    ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, target, 0.12);
+    // dual axis: z-rotation = tilt β (east↔west), x-rotation = azimuth γp (north↔south)
+    ref.current.rotation.z = THREE.MathUtils.lerp(ref.current.rotation.z, deg(tilt), 0.12);
+    ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, deg(azimuth), 0.12);
   });
   return (
     <group
@@ -128,7 +133,7 @@ function Ground({ width, depth }: { width: number; depth: number }) {
   );
 }
 
-export function Scene3D({ rows, cols = 10, tilts, time, latitude, dayOfYear: doy, bestTilt, selected, onSelect }: SceneProps) {
+export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayOfYear: doy, bestTilt, bestAzimuth = 0, selected, onSelect }: SceneProps) {
   const delta = declination(doy);
   const omega = hourAngle(time);
   const alpha = solarElevation(latitude, delta, omega);
@@ -204,6 +209,7 @@ export function Scene3D({ rows, cols = 10, tilts, time, latitude, dayOfYear: doy
               <Panel
                 key={`${r}-${c}`}
                 tilt={tilts[r] ?? bestTilt}
+                azimuth={azimuths?.[r] ?? bestAzimuth}
                 position={[x, 0, z]}
                 selected={isSel}
                 onClick={() => onSelect?.({ row: r, col: c })}
