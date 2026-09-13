@@ -60,6 +60,29 @@ export function cosIncidence(phi: number, delta: number, beta: number, omega: nu
   );
 }
 
+/**
+ * Dual-axis cos(θ): general tilted-surface incidence.
+ * beta = tilt (°), gammaP = surface azimuth from south (° , west positive, −60..+60).
+ */
+export function cosIncidenceDual(
+  phi: number,
+  delta: number,
+  beta: number,
+  gammaP: number,
+  omega: number,
+): number {
+  const p = d2r(phi), d = d2r(delta), b = d2r(Math.abs(beta)), g = d2r(gammaP), w = d2r(omega);
+  // tilt sign convention: negative β tilts toward east — fold into surface azimuth
+  const gs = beta < 0 ? g - Math.PI : g;
+  return (
+    Math.sin(d) * Math.sin(p) * Math.cos(b) -
+    Math.sin(d) * Math.cos(p) * Math.sin(b) * Math.cos(gs) +
+    Math.cos(d) * Math.cos(p) * Math.cos(b) * Math.cos(w) +
+    Math.cos(d) * Math.sin(p) * Math.sin(b) * Math.cos(gs) * Math.cos(w) +
+    Math.cos(d) * Math.sin(b) * Math.sin(gs) * Math.sin(w)
+  );
+}
+
 /** Beam tilt factor Rb = cosθ / cosθz */
 export function beamTiltFactor(cosTheta: number, cosThetaZ: number): number {
   if (cosThetaZ < 0.05) return 0; // sun below horizon — guard
