@@ -8,10 +8,12 @@ interface SceneProps {
   rows: number;            // 1..10
   cols?: number;           // default 10
   tilts: number[];         // per-row tilt (deg)
+  azimuths?: number[];     // per-row azimuth γp (deg)
   time: number;            // 6..18 (solar hours)
   latitude: number;
   dayOfYear: number;
   bestTilt: number;
+  bestAzimuth?: number;
   selected?: { row: number; col: number } | null;
   onSelect?: (sel: { row: number; col: number } | null) => void;
 }
