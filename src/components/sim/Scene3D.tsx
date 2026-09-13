@@ -25,11 +25,13 @@ const PANEL_SPACING_Z = 3.0;
 
 function Panel({
   tilt,
+  azimuth = 0,
   position,
   selected,
   onClick,
 }: {
   tilt: number;
+  azimuth?: number;
   position: [number, number, number];
   selected?: boolean;
   onClick?: (e: { stopPropagation: () => void }) => void;
@@ -37,8 +39,9 @@ function Panel({
   const ref = useRef<THREE.Group>(null);
   useFrame(() => {
     if (!ref.current) return;
-    const target = deg(tilt);
-    ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, target, 0.12);
+    // dual axis: z-rotation = tilt β (east↔west), x-rotation = azimuth γp (north↔south)
+    ref.current.rotation.z = THREE.MathUtils.lerp(ref.current.rotation.z, deg(tilt), 0.12);
+    ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, deg(azimuth), 0.12);
   });
   return (
     <group
