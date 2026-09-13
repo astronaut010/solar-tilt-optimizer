@@ -191,25 +191,34 @@ export function getHourlyWeather(
   return { H: Math.max(0, H), Hb, Hd, Cf };
 }
 
-/** Fitness: hourly energy at a given tilt β */
+/** Fitness: hourly energy for a dual-axis orientation (tilt β, azimuth γp) */
 export function fitness(
   beta: number,
   t: number,
   phi: number,
   n: number,
   cloudiness = 0.15,
-): { E: number; Ht: number; Rb: number; cosTheta: number; weather: HourlyWeather } {
+  gammaP = 0,
+): {
+  E: number;
+  Ht: number;
+  Rb: number;
+  cosTheta: number;
+  betaEff: number;
+  weather: HourlyWeather;
+} {
   const delta = declination(n);
   const omega = hourAngle(t);
   const alpha = solarElevation(phi, delta, omega);
   const thetaZ = solarZenith(alpha);
   const cosThetaZ = Math.cos(d2r(thetaZ));
-  const cosTheta = cosIncidence(phi, delta, beta, omega);
+  const cosTheta = cosIncidenceDual(phi, delta, beta, gammaP, omega);
   const Rb = beamTiltFactor(cosTheta, cosThetaZ);
   const w = getHourlyWeather(t, phi, n, cloudiness);
-  const Ht = totalRadiation(w.Hb, w.Hd, w.H, Rb, beta);
+  const betaEff = effectiveTilt(beta, gammaP);
+  const Ht = totalRadiation(w.Hb, w.Hd, w.H, Rb, betaEff);
   const E = panelEnergy(Ht, w.Cf);
-  return { E, Ht, Rb, cosTheta, weather: w };
+  return { E, Ht, Rb, cosTheta, betaEff, weather: w };
 }
 
 export const deg = (d: number) => d2r(d);
