@@ -133,7 +133,7 @@ function Ground({ width, depth }: { width: number; depth: number }) {
   );
 }
 
-export function Scene3D({ rows, cols = 10, tilts, time, latitude, dayOfYear: doy, bestTilt, selected, onSelect }: SceneProps) {
+export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayOfYear: doy, bestTilt, bestAzimuth = 0, selected, onSelect }: SceneProps) {
   const delta = declination(doy);
   const omega = hourAngle(time);
   const alpha = solarElevation(latitude, delta, omega);
