@@ -60,10 +60,22 @@ export function cosIncidence(phi: number, delta: number, beta: number, omega: nu
   );
 }
 
-/**
- * Dual-axis cos(θ): general tilted-surface incidence.
- * beta = tilt (°), gammaP = surface azimuth from south (° , west positive, −60..+60).
- */
+/** Unit panel normal for a dual-axis tracker.
+ *  beta  = tilt about the N–S axis (° , −45 east … +45 west)
+ *  gammaP = azimuth tilt about the E–W axis (° , −60 north … +60 south)
+ *  Frame: x = east, y = up, z = south. */
+export function panelNormal(beta: number, gammaP: number): [number, number, number] {
+  const b = d2r(beta), g = d2r(gammaP);
+  return [-Math.cos(g) * Math.sin(b), Math.cos(g) * Math.cos(b), Math.sin(g)];
+}
+
+/** Unit sun vector from elevation α (°) and azimuth γs (° from north, E=90). */
+export function sunVector(alpha: number, gammaS: number): [number, number, number] {
+  const a = d2r(alpha), g = d2r(gammaS);
+  return [Math.cos(a) * Math.sin(g), Math.sin(a), -Math.cos(a) * Math.cos(g)];
+}
+
+/** Dual-axis cos(θ): incidence on a panel with tilt β and azimuth γp. */
 export function cosIncidenceDual(
   phi: number,
   delta: number,
@@ -71,16 +83,17 @@ export function cosIncidenceDual(
   gammaP: number,
   omega: number,
 ): number {
-  const p = d2r(phi), d = d2r(delta), b = d2r(Math.abs(beta)), g = d2r(gammaP), w = d2r(omega);
-  // tilt sign convention: negative β tilts toward east — fold into surface azimuth
-  const gs = beta < 0 ? g - Math.PI : g;
-  return (
-    Math.sin(d) * Math.sin(p) * Math.cos(b) -
-    Math.sin(d) * Math.cos(p) * Math.sin(b) * Math.cos(gs) +
-    Math.cos(d) * Math.cos(p) * Math.cos(b) * Math.cos(w) +
-    Math.cos(d) * Math.sin(p) * Math.sin(b) * Math.cos(gs) * Math.cos(w) +
-    Math.cos(d) * Math.sin(b) * Math.sin(gs) * Math.sin(w)
-  );
+  const alpha = solarElevation(phi, delta, omega);
+  const gammaS = solarAzimuth(phi, delta, omega, alpha);
+  const n = panelNormal(beta, gammaP);
+  const s = sunVector(alpha, gammaS);
+  return n[0] * s[0] + n[1] * s[1] + n[2] * s[2];
+}
+
+/** Effective tilt from horizontal for a dual-axis orientation (for sky/ground view factors). */
+export function effectiveTilt(beta: number, gammaP: number): number {
+  const n = panelNormal(beta, gammaP);
+  return r2d(Math.acos(Math.max(-1, Math.min(1, n[1]))));
 }
 
 /** Beam tilt factor Rb = cosθ / cosθz */
