@@ -3,6 +3,7 @@ import { Zap, Sun, Compass, Activity, Gauge, Layers } from "lucide-react";
 
 interface Props {
   bestTilt: number;
+  bestAzimuth: number;
   energyPerPanel: number;     // Wh / hour
   totalPanels: number;
   totalEnergy: number;        // Wh / hour for whole farm
