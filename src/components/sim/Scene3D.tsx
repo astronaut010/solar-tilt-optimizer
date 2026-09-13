@@ -209,6 +209,7 @@ export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayO
               <Panel
                 key={`${r}-${c}`}
                 tilt={tilts[r] ?? bestTilt}
+                azimuth={azimuths?.[r] ?? bestAzimuth}
                 position={[x, 0, z]}
                 selected={isSel}
                 onClick={() => onSelect?.({ row: r, col: c })}
