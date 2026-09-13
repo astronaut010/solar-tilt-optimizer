@@ -11,6 +11,7 @@ export interface SimParams {
   rows: number;
   iterations: number;
   manualTilt: number;
+  manualAzimuth: number;
   useManual: boolean;
   time: number;
   playing: boolean;
@@ -76,8 +77,8 @@ export function ControlPanel({ params, setParams, onRunPSO, onReset, running }: 
 
       <Separator />
 
-      {/* === PANEL TILT === */}
-      <Section title="Panel" subtitle="Tilt angle β (−45° to +45°)">
+      {/* === DUAL-AXIS TRACKER === */}
+      <Section title="Dual-Axis Tracker" subtitle="Tilt β (−45…+45°) · Azimuth γp (−60…+60°)">
         <div className="flex items-center justify-between text-xs">
           <Label className="text-muted-foreground">Manual override</Label>
           <Switch
@@ -85,7 +86,7 @@ export function ControlPanel({ params, setParams, onRunPSO, onReset, running }: 
             onCheckedChange={(v) => setParams({ useManual: v })}
           />
         </div>
-        <Row label="Tilt β" value={`${params.manualTilt.toFixed(1)}°`}>
+        <Row label="Tilt β · east ↔ west" value={`${params.manualTilt.toFixed(1)}°`}>
           <Slider
             value={[params.manualTilt]}
             min={-45}
@@ -93,6 +94,16 @@ export function ControlPanel({ params, setParams, onRunPSO, onReset, running }: 
             step={0.5}
             disabled={!params.useManual}
             onValueChange={([v]) => setParams({ manualTilt: v })}
+          />
+        </Row>
+        <Row label="Azimuth γp · north ↔ south" value={`${params.manualAzimuth.toFixed(1)}°`}>
+          <Slider
+            value={[params.manualAzimuth]}
+            min={-60}
+            max={60}
+            step={0.5}
+            disabled={!params.useManual}
+            onValueChange={([v]) => setParams({ manualAzimuth: v })}
           />
         </Row>
       </Section>
