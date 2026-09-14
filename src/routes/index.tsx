@@ -402,7 +402,7 @@ function Index() {
               </div>
             </div>
             {selected && selectedInfo && (
-              <div className="absolute top-3 right-3 pointer-events-auto w-64 rounded-xl bg-background/85 backdrop-blur-md border border-primary/40 shadow-[var(--shadow-glow)] p-3 text-xs space-y-2">
+              <div className="absolute top-3 right-3 pointer-events-auto w-72 max-h-[520px] overflow-y-auto rounded-xl bg-background/85 backdrop-blur-md border border-primary/40 shadow-[var(--shadow-glow)] p-3 text-xs space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-semibold text-primary uppercase tracking-wider text-[10px]">
                     Panel R{selected.row + 1} · C{selected.col + 1}
@@ -415,8 +415,69 @@ function Index() {
                     <X className="h-3 w-3" />
                   </button>
                 </div>
-                <PanelStat label="Tilt β" value={`${selectedInfo.tilt.toFixed(1)}°`} accent />
-                <PanelStat label="Azimuth γp" value={`${selectedInfo.azimuth.toFixed(1)}°`} accent />
+
+                {/* Per-panel manual control */}
+                <div className="rounded-lg border border-border/60 bg-background/40 p-2.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Manual override
+                    </span>
+                    <Switch
+                      checked={!!selOverride}
+                      onCheckedChange={(v) => {
+                        if (!selKey) return;
+                        if (v) setOverride(selKey, {}, selectedInfo.base);
+                        else clearOverride(selKey);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[10px] text-muted-foreground">Tilt β · east ↔ west</span>
+                      <span className="font-mono text-primary">{selectedInfo.tilt.toFixed(1)}°</span>
+                    </div>
+                    <Slider
+                      value={[selectedInfo.tilt]}
+                      min={-45}
+                      max={45}
+                      step={0.5}
+                      disabled={!selOverride}
+                      onValueChange={([v]) => selKey && setOverride(selKey, { tilt: v }, selectedInfo.base)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[10px] text-muted-foreground">Azimuth γp · N ↔ S</span>
+                      <span className="font-mono text-accent">{selectedInfo.azimuth.toFixed(1)}°</span>
+                    </div>
+                    <Slider
+                      value={[selectedInfo.azimuth]}
+                      min={-60}
+                      max={60}
+                      step={0.5}
+                      disabled={!selOverride}
+                      onValueChange={([v]) => selKey && setOverride(selKey, { azimuth: v }, selectedInfo.base)}
+                    />
+                  </div>
+                  {selOverride && (
+                    <div className="flex items-center justify-between pt-0.5">
+                      <span className="text-[10px] text-muted-foreground">
+                        vs auto: {(selectedInfo.f.E - selectedInfo.autoEnergy >= 0 ? "+" : "")}
+                        {(selectedInfo.f.E - selectedInfo.autoEnergy).toFixed(1)} Wh
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[10px]"
+                        onClick={() => selKey && clearOverride(selKey)}
+                      >
+                        <RotateCcw className="h-3 w-3 mr-1" /> Auto
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} accent />
                 <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} />
                 <PanelStat label="Irradiance Ht" value={`${selectedInfo.f.Ht.toFixed(0)} W/m²`} />
                 <PanelStat label="Beam factor Rb" value={selectedInfo.f.Rb.toFixed(2)} />
