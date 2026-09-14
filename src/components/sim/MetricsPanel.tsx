@@ -60,7 +60,7 @@ export function MetricsPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
         <Stat icon={<Zap className="h-3.5 w-3.5" />} label="E / panel" value={`${energyPerPanel.toFixed(1)} Wh`} />
         <Stat icon={<Layers className="h-3.5 w-3.5" />} label="Farm E" value={`${(totalEnergy / 1000).toFixed(2)} kWh`} accent />
         <Stat icon={<Gauge className="h-3.5 w-3.5" />} label="Efficiency η" value={`${(efficiency * 100).toFixed(0)}%`} />

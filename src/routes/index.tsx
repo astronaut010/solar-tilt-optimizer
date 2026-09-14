@@ -251,6 +251,7 @@ function Index() {
   const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
 
   const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
+  const azUsed = params.useManual ? params.manualAzimuth : bestAz;
   const totalPanels = params.rows * 10;
 
   /* === Monthly optimal tilt (noon, 15th of each month) === */
@@ -342,15 +343,17 @@ function Index() {
           />
         </div>
 
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-9">
           <div className="glass-card rounded-2xl overflow-hidden h-[560px] relative">
             <Scene3D
               rows={params.rows}
               tilts={perRowTilt}
+              azimuths={perRowAz}
               time={params.time}
               latitude={params.latitude}
               dayOfYear={params.dayOfYear}
               bestTilt={tiltUsed}
+              bestAzimuth={azUsed}
               selected={selected}
               onSelect={setSelected}
             />
@@ -361,8 +364,10 @@ function Index() {
             </div>
             <div className="absolute bottom-3 right-3 pointer-events-none">
               <div className="px-3 py-1.5 rounded-md bg-background/70 backdrop-blur border border-border text-xs font-mono">
-                <span className="text-muted-foreground">tilt</span>{" "}
+                <span className="text-muted-foreground">β</span>{" "}
                 <span className="text-primary">{tiltUsed.toFixed(1)}°</span>
+                <span className="text-muted-foreground"> · γp</span>{" "}
+                <span className="text-accent">{azUsed.toFixed(1)}°</span>
               </div>
             </div>
             {selected && selectedInfo && (
@@ -380,6 +385,7 @@ function Index() {
                   </button>
                 </div>
                 <PanelStat label="Tilt β" value={`${selectedInfo.tilt.toFixed(1)}°`} accent />
+                <PanelStat label="Azimuth γp" value={`${selectedInfo.azimuth.toFixed(1)}°`} accent />
                 <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} />
                 <PanelStat label="Irradiance Ht" value={`${selectedInfo.f.Ht.toFixed(0)} W/m²`} />
                 <PanelStat label="Beam factor Rb" value={selectedInfo.f.Rb.toFixed(2)} />
@@ -396,20 +402,24 @@ function Index() {
           </div>
         </div>
 
-        <div className="lg:col-span-3">
-          <MetricsPanel
-            bestTilt={tiltUsed}
-            energyPerPanel={live.f.E}
-            totalPanels={totalPanels}
-            totalEnergy={live.f.E * totalPanels}
-            efficiency={PANEL_EFFICIENCY}
-            iterations={params.iterations}
-            azimuth={live.gamma}
-            elevation={live.alpha}
-            cloudFactor={live.f.weather.Cf}
-          />
-        </div>
       </div>
+
+      {/* === Live metrics section === */}
+      <section className="mt-4">
+        <MetricsPanel
+          bestTilt={tiltUsed}
+          bestAzimuth={azUsed}
+          energyPerPanel={live.f.E}
+          totalPanels={totalPanels}
+          totalEnergy={live.f.E * totalPanels}
+          efficiency={PANEL_EFFICIENCY}
+          iterations={params.iterations}
+          azimuth={live.gamma}
+          elevation={live.alpha}
+          cloudFactor={live.f.weather.Cf}
+        />
+      </section>
+
 
       {/* === Charts === */}
       <div className="mt-4">
