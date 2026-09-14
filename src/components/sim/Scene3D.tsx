@@ -207,11 +207,12 @@ export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayO
             const x = (c - (cols - 1) / 2) * PANEL_SPACING_X;
             const z = (r - (rows - 1) / 2) * PANEL_SPACING_Z;
             const isSel = selected?.row === r && selected?.col === c;
+            const ov = overrides?.[`${r}-${c}`];
             return (
               <Panel
                 key={`${r}-${c}`}
-                tilt={tilts[r] ?? bestTilt}
-                azimuth={azimuths?.[r] ?? bestAzimuth}
+                tilt={ov ? ov.tilt : (tilts[r] ?? bestTilt)}
+                azimuth={ov ? ov.azimuth : (azimuths?.[r] ?? bestAzimuth)}
                 position={[x, 0, z]}
                 selected={isSel}
                 onClick={() => onSelect?.({ row: r, col: c })}
