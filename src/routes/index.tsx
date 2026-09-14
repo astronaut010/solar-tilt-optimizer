@@ -478,7 +478,7 @@ function Index() {
                 </div>
 
                 <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} accent />
-                <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} />
+                
                 <PanelStat label="Irradiance Ht" value={`${selectedInfo.f.Ht.toFixed(0)} W/m²`} />
                 <PanelStat label="Beam factor Rb" value={selectedInfo.f.Rb.toFixed(2)} />
                 <PanelStat label="cos θ" value={selectedInfo.f.cosTheta.toFixed(2)} />
