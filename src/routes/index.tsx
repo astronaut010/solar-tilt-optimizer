@@ -19,8 +19,10 @@ import {
   getHourlyWeather,
 } from "@/lib/solar";
 import { fetchNasaPowerHourly } from "@/lib/nasa";
-import { Sun, Github, Bird, Fish, Satellite, Loader2, X } from "lucide-react";
+import { Sun, Github, Bird, Fish, Satellite, Loader2, X, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { Toaster, toast } from "sonner";
 
 export const Route = createFileRoute("/")({
