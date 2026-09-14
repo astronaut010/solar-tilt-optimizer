@@ -251,6 +251,7 @@ function Index() {
   const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
 
   const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
+  const azUsed = params.useManual ? params.manualAzimuth : bestAz;
   const totalPanels = params.rows * 10;
 
   /* === Monthly optimal tilt (noon, 15th of each month) === */
