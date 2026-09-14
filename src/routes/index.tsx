@@ -402,20 +402,24 @@ function Index() {
           </div>
         </div>
 
-        <div className="lg:col-span-3">
-          <MetricsPanel
-            bestTilt={tiltUsed}
-            energyPerPanel={live.f.E}
-            totalPanels={totalPanels}
-            totalEnergy={live.f.E * totalPanels}
-            efficiency={PANEL_EFFICIENCY}
-            iterations={params.iterations}
-            azimuth={live.gamma}
-            elevation={live.alpha}
-            cloudFactor={live.f.weather.Cf}
-          />
-        </div>
       </div>
+
+      {/* === Live metrics section === */}
+      <section className="mt-4">
+        <MetricsPanel
+          bestTilt={tiltUsed}
+          bestAzimuth={azUsed}
+          energyPerPanel={live.f.E}
+          totalPanels={totalPanels}
+          totalEnergy={live.f.E * totalPanels}
+          efficiency={PANEL_EFFICIENCY}
+          iterations={params.iterations}
+          azimuth={live.gamma}
+          elevation={live.alpha}
+          cloudFactor={live.f.weather.Cf}
+        />
+      </section>
+
 
       {/* === Charts === */}
       <div className="mt-4">
