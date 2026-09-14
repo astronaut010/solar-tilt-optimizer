@@ -16,6 +16,8 @@ interface SceneProps {
   bestAzimuth?: number;
   selected?: { row: number; col: number } | null;
   onSelect?: (sel: { row: number; col: number } | null) => void;
+  /** Per-panel manual overrides, keyed "row-col" */
+  overrides?: Record<string, { tilt: number; azimuth: number }>;
 }
 
 const PANEL_W = 1.8;
