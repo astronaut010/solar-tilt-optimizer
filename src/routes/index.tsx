@@ -377,8 +377,9 @@ function Index() {
           <div className="glass-card rounded-2xl overflow-hidden h-[560px] relative">
             <Scene3D
               rows={params.rows}
-              tilts={perRowTilt}
-              azimuths={perRowAz}
+              tilts={sceneTilts}
+              azimuths={sceneAz}
+              overrides={overrides}
               time={params.time}
               latitude={params.latitude}
               dayOfYear={params.dayOfYear}
