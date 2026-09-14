@@ -250,7 +250,7 @@ function Index() {
 
   // Initial run handled by auto-fetch effect above
 
-  const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
+  const reset = () => { setSelected(null); setOverrides({}); setParamsRaw(INITIAL); };
 
   const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
   const azUsed = params.useManual ? params.manualAzimuth : bestAz;
