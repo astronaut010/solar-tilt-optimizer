@@ -16,6 +16,8 @@ interface SceneProps {
   bestAzimuth?: number;
   selected?: { row: number; col: number } | null;
   onSelect?: (sel: { row: number; col: number } | null) => void;
+  /** Per-panel manual overrides, keyed "row-col" */
+  overrides?: Record<string, { tilt: number; azimuth: number }>;
 }
 
 const PANEL_W = 1.8;
@@ -133,7 +135,7 @@ function Ground({ width, depth }: { width: number; depth: number }) {
   );
 }
 
-export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayOfYear: doy, bestTilt, bestAzimuth = 0, selected, onSelect }: SceneProps) {
+export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayOfYear: doy, bestTilt, bestAzimuth = 0, selected, onSelect, overrides }: SceneProps) {
   const delta = declination(doy);
   const omega = hourAngle(time);
   const alpha = solarElevation(latitude, delta, omega);
@@ -205,11 +207,12 @@ export function Scene3D({ rows, cols = 10, tilts, azimuths, time, latitude, dayO
             const x = (c - (cols - 1) / 2) * PANEL_SPACING_X;
             const z = (r - (rows - 1) / 2) * PANEL_SPACING_Z;
             const isSel = selected?.row === r && selected?.col === c;
+            const ov = overrides?.[`${r}-${c}`];
             return (
               <Panel
                 key={`${r}-${c}`}
-                tilt={tilts[r] ?? bestTilt}
-                azimuth={azimuths?.[r] ?? bestAzimuth}
+                tilt={ov ? ov.tilt : (tilts[r] ?? bestTilt)}
+                azimuth={ov ? ov.azimuth : (azimuths?.[r] ?? bestAzimuth)}
                 position={[x, 0, z]}
                 selected={isSel}
                 onClick={() => onSelect?.({ row: r, col: c })}

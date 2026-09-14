@@ -19,8 +19,10 @@ import {
   getHourlyWeather,
 } from "@/lib/solar";
 import { fetchNasaPowerHourly } from "@/lib/nasa";
-import { Sun, Github, Bird, Fish, Satellite, Loader2, X } from "lucide-react";
+import { Sun, Github, Bird, Fish, Satellite, Loader2, X, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { Toaster, toast } from "sonner";
 
 export const Route = createFileRoute("/")({
@@ -248,7 +250,7 @@ function Index() {
 
   // Initial run handled by auto-fetch effect above
 
-  const reset = () => { setSelected(null); setParamsRaw(INITIAL); };
+  const reset = () => { setSelected(null); setOverrides({}); setParamsRaw(INITIAL); };
 
   const tiltUsed = params.useManual ? params.manualTilt : bestTilt;
   const azUsed = params.useManual ? params.manualAzimuth : bestAz;
@@ -273,14 +275,44 @@ function Index() {
 
   /* === Selected panel state === */
   const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
+
+  /* === Per-panel manual overrides, keyed "row-col" === */
+  const [overrides, setOverrides] = useState<Record<string, { tilt: number; azimuth: number }>>({});
+  const selKey = selected ? `${selected.row}-${selected.col}` : null;
+  const selOverride = selKey ? overrides[selKey] : undefined;
+
+  const setOverride = useCallback((key: string, patch: Partial<{ tilt: number; azimuth: number }>, base: { tilt: number; azimuth: number }) => {
+    setOverrides((prev) => ({ ...prev, [key]: { ...base, ...prev[key], ...patch } }));
+  }, []);
+  const clearOverride = useCallback((key: string) => {
+    setOverrides((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  /* === Angles actually rendered in the 3D scene === */
+  const sceneTilts = useMemo(
+    () => (params.useManual ? Array(10).fill(params.manualTilt) : perRowTilt),
+    [params.useManual, params.manualTilt, perRowTilt]
+  );
+  const sceneAz = useMemo(
+    () => (params.useManual ? Array(10).fill(params.manualAzimuth) : perRowAz),
+    [params.useManual, params.manualAzimuth, perRowAz]
+  );
+
   const selectedInfo = useMemo(() => {
     if (!selected) return null;
-    const panelTilt = params.useManual ? params.manualTilt : (perRowTilt[selected.row] ?? tiltUsed);
-    const panelAz = params.useManual ? params.manualAzimuth : (perRowAz[selected.row] ?? azUsed);
+    const rowTilt = sceneTilts[selected.row] ?? tiltUsed;
+    const rowAz = sceneAz[selected.row] ?? azUsed;
+    const panelTilt = selOverride ? selOverride.tilt : rowTilt;
+    const panelAz = selOverride ? selOverride.azimuth : rowAz;
     const f = fitness(panelTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, panelAz);
-    return { tilt: panelTilt, azimuth: panelAz, f };
+    const auto = fitness(rowTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, rowAz);
+    return { tilt: panelTilt, azimuth: panelAz, f, base: { tilt: rowTilt, azimuth: rowAz }, autoEnergy: auto.E };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, perRowTilt, perRowAz, params, tiltUsed, azUsed]);
+  }, [selected, selOverride, sceneTilts, sceneAz, params, tiltUsed, azUsed]);
 
   return (
     <div className="min-h-screen p-4 lg:p-6">
@@ -347,8 +379,9 @@ function Index() {
           <div className="glass-card rounded-2xl overflow-hidden h-[560px] relative">
             <Scene3D
               rows={params.rows}
-              tilts={perRowTilt}
-              azimuths={perRowAz}
+              tilts={sceneTilts}
+              azimuths={sceneAz}
+              overrides={overrides}
               time={params.time}
               latitude={params.latitude}
               dayOfYear={params.dayOfYear}
@@ -371,7 +404,7 @@ function Index() {
               </div>
             </div>
             {selected && selectedInfo && (
-              <div className="absolute top-3 right-3 pointer-events-auto w-64 rounded-xl bg-background/85 backdrop-blur-md border border-primary/40 shadow-[var(--shadow-glow)] p-3 text-xs space-y-2">
+              <div className="absolute top-3 right-3 pointer-events-auto w-72 max-h-[520px] overflow-y-auto rounded-xl bg-background/85 backdrop-blur-md border border-primary/40 shadow-[var(--shadow-glow)] p-3 text-xs space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-semibold text-primary uppercase tracking-wider text-[10px]">
                     Panel R{selected.row + 1} · C{selected.col + 1}
@@ -384,9 +417,70 @@ function Index() {
                     <X className="h-3 w-3" />
                   </button>
                 </div>
-                <PanelStat label="Tilt β" value={`${selectedInfo.tilt.toFixed(1)}°`} accent />
-                <PanelStat label="Azimuth γp" value={`${selectedInfo.azimuth.toFixed(1)}°`} accent />
-                <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} />
+
+                {/* Per-panel manual control */}
+                <div className="rounded-lg border border-border/60 bg-background/40 p-2.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      Manual override
+                    </span>
+                    <Switch
+                      checked={!!selOverride}
+                      onCheckedChange={(v) => {
+                        if (!selKey) return;
+                        if (v) setOverride(selKey, {}, selectedInfo.base);
+                        else clearOverride(selKey);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[10px] text-muted-foreground">Tilt β · east ↔ west</span>
+                      <span className="font-mono text-primary">{selectedInfo.tilt.toFixed(1)}°</span>
+                    </div>
+                    <Slider
+                      value={[selectedInfo.tilt]}
+                      min={-45}
+                      max={45}
+                      step={0.5}
+                      disabled={!selOverride}
+                      onValueChange={([v]) => selKey && setOverride(selKey, { tilt: v }, selectedInfo.base)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-[10px] text-muted-foreground">Azimuth γp · N ↔ S</span>
+                      <span className="font-mono text-accent">{selectedInfo.azimuth.toFixed(1)}°</span>
+                    </div>
+                    <Slider
+                      value={[selectedInfo.azimuth]}
+                      min={-60}
+                      max={60}
+                      step={0.5}
+                      disabled={!selOverride}
+                      onValueChange={([v]) => selKey && setOverride(selKey, { azimuth: v }, selectedInfo.base)}
+                    />
+                  </div>
+                  {selOverride && (
+                    <div className="flex items-center justify-between pt-0.5">
+                      <span className="text-[10px] text-muted-foreground">
+                        vs auto: {(selectedInfo.f.E - selectedInfo.autoEnergy >= 0 ? "+" : "")}
+                        {(selectedInfo.f.E - selectedInfo.autoEnergy).toFixed(1)} Wh
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[10px]"
+                        onClick={() => selKey && clearOverride(selKey)}
+                      >
+                        <RotateCcw className="h-3 w-3 mr-1" /> Auto
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} accent />
+                
                 <PanelStat label="Irradiance Ht" value={`${selectedInfo.f.Ht.toFixed(0)} W/m²`} />
                 <PanelStat label="Beam factor Rb" value={selectedInfo.f.Rb.toFixed(2)} />
                 <PanelStat label="cos θ" value={selectedInfo.f.cosTheta.toFixed(2)} />
