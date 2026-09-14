@@ -273,14 +273,44 @@ function Index() {
 
   /* === Selected panel state === */
   const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
+
+  /* === Per-panel manual overrides, keyed "row-col" === */
+  const [overrides, setOverrides] = useState<Record<string, { tilt: number; azimuth: number }>>({});
+  const selKey = selected ? `${selected.row}-${selected.col}` : null;
+  const selOverride = selKey ? overrides[selKey] : undefined;
+
+  const setOverride = useCallback((key: string, patch: Partial<{ tilt: number; azimuth: number }>, base: { tilt: number; azimuth: number }) => {
+    setOverrides((prev) => ({ ...prev, [key]: { ...base, ...prev[key], ...patch } }));
+  }, []);
+  const clearOverride = useCallback((key: string) => {
+    setOverrides((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  /* === Angles actually rendered in the 3D scene === */
+  const sceneTilts = useMemo(
+    () => (params.useManual ? Array(10).fill(params.manualTilt) : perRowTilt),
+    [params.useManual, params.manualTilt, perRowTilt]
+  );
+  const sceneAz = useMemo(
+    () => (params.useManual ? Array(10).fill(params.manualAzimuth) : perRowAz),
+    [params.useManual, params.manualAzimuth, perRowAz]
+  );
+
   const selectedInfo = useMemo(() => {
     if (!selected) return null;
-    const panelTilt = params.useManual ? params.manualTilt : (perRowTilt[selected.row] ?? tiltUsed);
-    const panelAz = params.useManual ? params.manualAzimuth : (perRowAz[selected.row] ?? azUsed);
+    const rowTilt = sceneTilts[selected.row] ?? tiltUsed;
+    const rowAz = sceneAz[selected.row] ?? azUsed;
+    const panelTilt = selOverride ? selOverride.tilt : rowTilt;
+    const panelAz = selOverride ? selOverride.azimuth : rowAz;
     const f = fitness(panelTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, panelAz);
-    return { tilt: panelTilt, azimuth: panelAz, f };
+    const auto = fitness(rowTilt, params.time, params.latitude, params.dayOfYear, params.cloudiness, rowAz);
+    return { tilt: panelTilt, azimuth: panelAz, f, base: { tilt: rowTilt, azimuth: rowAz }, autoEnergy: auto.E };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, perRowTilt, perRowAz, params, tiltUsed, azUsed]);
+  }, [selected, selOverride, sceneTilts, sceneAz, params, tiltUsed, azUsed]);
 
   return (
     <div className="min-h-screen p-4 lg:p-6">
