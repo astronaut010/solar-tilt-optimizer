@@ -364,8 +364,10 @@ function Index() {
             </div>
             <div className="absolute bottom-3 right-3 pointer-events-none">
               <div className="px-3 py-1.5 rounded-md bg-background/70 backdrop-blur border border-border text-xs font-mono">
-                <span className="text-muted-foreground">tilt</span>{" "}
+                <span className="text-muted-foreground">β</span>{" "}
                 <span className="text-primary">{tiltUsed.toFixed(1)}°</span>
+                <span className="text-muted-foreground"> · γp</span>{" "}
+                <span className="text-accent">{azUsed.toFixed(1)}°</span>
               </div>
             </div>
             {selected && selectedInfo && (
@@ -383,6 +385,7 @@ function Index() {
                   </button>
                 </div>
                 <PanelStat label="Tilt β" value={`${selectedInfo.tilt.toFixed(1)}°`} accent />
+                <PanelStat label="Azimuth γp" value={`${selectedInfo.azimuth.toFixed(1)}°`} accent />
                 <PanelStat label="Energy / hr" value={`${selectedInfo.f.E.toFixed(1)} Wh`} />
                 <PanelStat label="Irradiance Ht" value={`${selectedInfo.f.Ht.toFixed(0)} W/m²`} />
                 <PanelStat label="Beam factor Rb" value={selectedInfo.f.Rb.toFixed(2)} />
