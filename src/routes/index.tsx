@@ -18,7 +18,7 @@ import {
   getRealWeatherSource,
   getHourlyWeather,
 } from "@/lib/solar";
-import { fetchNasaPowerHourly } from "@/lib/nasa";
+import { fetchNasaPowerHourly, formatNasaDate } from "@/lib/nasa";
 import { Sun, Github, Bird, Fish, Satellite, Loader2, X, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -45,6 +45,7 @@ const INITIAL: SimParams = {
   useManual: false,
   time: 12,
   playing: true,
+  secondsPerHour: 6,
   latitude: 13.08,
   longitude: 80.27,
   location: "Chennai, India",
@@ -67,148 +68,15 @@ function Index() {
   const [hourly, setHourly] = useState<ReportRow[]>([]);
   const [nasaInfo, setNasaInfo] = useState<{ date: string; loading: boolean } | null>(null);
 
-  const loadNasa = useCallback(async () => {
-    setNasaInfo({ date: "", loading: true });
-    try {
-      const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
-      setRealHourlyWeather(r.hours, r.source);
-      setNasaInfo({ date: r.date, loading: false });
-      toast.success("NASA POWER data loaded", {
-        description: `Hourly GHI/DNI/DHI for ${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
-      });
-    } catch (e: unknown) {
-      setRealHourlyWeather(null, null);
-      setNasaInfo(null);
-      const msg = e instanceof Error ? e.message : String(e);
-      toast.error("NASA POWER fetch failed", { description: msg });
-    }
-  }, [params.latitude, params.longitude, params.dayOfYear]);
-
-  const clearNasa = useCallback(() => {
-    setRealHourlyWeather(null, null);
-    setNasaInfo(null);
-    toast.message("Switched back to modeled (Liu & Jordan) data");
-  }, []);
-
-  /* === Auto-cycle the solar hour === */
-  const rafRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!params.playing) return;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      setParamsRaw((p) => {
-        let t = p.time + dt * 0.6; // ~25s for full day
-        if (t > 19) t = 5;
-        return { ...p, time: t };
-      });
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [params.playing]);
-
-  /* === Auto-fetch NASA + recompute whenever location/day change === */
-  const autoRunRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (autoRunRef.current) window.clearTimeout(autoRunRef.current);
-    autoRunRef.current = window.setTimeout(async () => {
-      try {
-        const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
-        setRealHourlyWeather(r.hours, r.source);
-        setNasaInfo({ date: r.date, loading: false });
-        const yr = r.date.slice(0, 4);
-        const isFallback = Number(yr) < new Date().getUTCFullYear();
-        toast.success(isFallback ? `NASA POWER · ${yr} historical data` : "NASA POWER refreshed", {
-          description: `${r.date} @ ${params.latitude.toFixed(3)}, ${params.longitude.toFixed(3)}${isFallback ? " (live data not yet released, using same DOY from previous year)" : ""}`,
-        });
-      } catch (e) {
-        setRealHourlyWeather(null, null);
-        setNasaInfo(null);
-        const msg = e instanceof Error ? e.message : String(e);
-        toast.error("NASA fetch failed — using modeled data", { description: msg });
-      } finally {
-        runFullDay();
-      }
-    }, 600);
-    return () => {
-      if (autoRunRef.current) window.clearTimeout(autoRunRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.latitude, params.longitude, params.dayOfYear, params.cloudiness, params.rows, params.iterations]);
-
-  /* === Live derived solar state === */
-  const live = useMemo(() => {
-    const d = declination(params.dayOfYear);
-    const w = hourAngle(params.time);
-    const a = solarElevation(params.latitude, d, w);
-    const g = solarAzimuth(params.latitude, d, w, a);
-    const f = fitness(
-      params.useManual ? params.manualTilt : bestTilt,
-      params.time,
-      params.latitude,
-      params.dayOfYear,
-      params.cloudiness,
-      params.useManual ? params.manualAzimuth : bestAz
-    );
-    return { delta: d, omega: w, alpha: a, gamma: g, f };
-  }, [params, bestTilt, bestAz]);
-
-  /* === Continuous "soft tracking" — fast micro-PSO every second to smoothly chase optimum === */
-  useEffect(() => {
-    if (params.useManual) return;
-    const id = setInterval(() => {
-      const res = runPSO(
-        { ...DEFAULT_PSO, numParticles: params.rows * 10, iterations: 6 },
-        params.time,
-        params.latitude,
-        params.dayOfYear,
-        params.cloudiness
-      );
-      setBestTilt(res.bestTilt);
-      setBestAz(res.bestAzimuth);
-      // Stagger per-row angles with a tiny offset to feel "flock-like" (cohesion + jitter)
-      setPerRowTilt((prev) => {
-        const next = [...prev];
-        for (let i = 0; i < 10; i++) {
-          const jitter = Math.sin(i * 0.7 + params.time) * 1.2;
-          next[i] = res.bestTilt + jitter;
-        }
-        return next;
-      });
-      setPerRowAz((prev) => {
-        const next = [...prev];
-        for (let i = 0; i < 10; i++) {
-          const jitter = Math.cos(i * 0.55 + params.time) * 1.0;
-          next[i] = res.bestAzimuth + jitter;
-        }
-        return next;
-      });
-    }, 700);
-    return () => clearInterval(id);
-  }, [params.useManual, params.rows, params.latitude, params.dayOfYear, params.cloudiness, params.time]);
-
-  /* === Sweep: E vs tilt at current hour === */
-  const sweep = useMemo(() => {
-    const out: { tilt: number; energy: number }[] = [];
-    const az = params.useManual ? params.manualAzimuth : bestAz;
-    for (let b = -45; b <= 45; b += 2) {
-      const e = fitness(b, params.time, params.latitude, params.dayOfYear, params.cloudiness, az).E;
-      out.push({ tilt: b, energy: e });
-    }
-    return out;
-  }, [params.time, params.latitude, params.dayOfYear, params.cloudiness, params.useManual, params.manualAzimuth, bestAz]);
-
   /* === Full-day report runner === */
-  const runFullDay = useCallback(() => {
+  const runFullDay = useCallback((dataDate?: string) => {
     setRunning(true);
     setTimeout(() => {
-      const rows: ReportRow[] = [];
-      const dateStr = dayNumToDate(params.dayOfYear).toISOString().slice(0, 10);
+      const dateStr = dataDate
+        ? formatNasaDate(dataDate)
+        : dayNumToDate(params.dayOfYear).toISOString().slice(0, 10);
       const N = params.rows * 10;
+      const rows: ReportRow[] = [];
       for (let h = 6; h <= 18; h++) {
         const res = runPSO(
           { ...DEFAULT_PSO, numParticles: N, iterations: params.iterations },
@@ -234,7 +102,7 @@ function Index() {
           fitness: res.bestEnergy,
           elevation: el,
           ghi: w.H,
-          dni: w.Hb,
+          dni: w.DNI ?? w.Hb,
           dhi: w.Hd,
           cloudFactor: w.Cf,
           dataSource: getRealWeatherSource() ?? "Modeled (Liu & Jordan)",
@@ -243,10 +111,106 @@ function Index() {
       setHourly(rows);
       setRunning(false);
       toast.success("PSO complete — 13 hourly optima found", {
-        description: `${N} particles · ${params.iterations} iterations × 13 hours`,
+        description: `${N} particles · ${params.iterations} iterations × 13 hours · ${dateStr}`,
       });
     }, 30);
   }, [params.rows, params.iterations, params.latitude, params.dayOfYear, params.cloudiness]);
+
+  const loadNasa = useCallback(async () => {
+    setNasaInfo({ date: "", loading: true });
+    try {
+      const r = await fetchNasaPowerHourly(params.latitude, params.longitude, params.dayOfYear);
+      setRealHourlyWeather(r.hours, r.source);
+      setNasaInfo({ date: r.date, loading: false });
+      runFullDay(r.date);
+      toast.success("NASA POWER data loaded", {
+        description: `Hourly GHI/DNI/DHI for ${r.date} @ ${params.latitude.toFixed(2)}, ${params.longitude.toFixed(2)}`,
+      });
+    } catch (e: unknown) {
+      setRealHourlyWeather(null, null);
+      setNasaInfo(null);
+      runFullDay();
+      const msg = e instanceof Error ? e.message : String(e);
+      toast.error("NASA POWER fetch failed", { description: msg });
+    }
+  }, [params.latitude, params.longitude, params.dayOfYear, runFullDay]);
+
+  const clearNasa = useCallback(() => {
+    setRealHourlyWeather(null, null);
+    setNasaInfo(null);
+    runFullDay();
+    toast.message("Switched back to modeled (Liu & Jordan) data");
+  }, [runFullDay]);
+
+  /* === Auto-cycle at a visible, whole-hour pace === */
+  useEffect(() => {
+    if (!params.playing) return;
+    const timer = window.setInterval(() => {
+      setParamsRaw((p) => {
+        const nextHour = Math.floor(p.time) + 1;
+        return { ...p, time: nextHour > 19 ? 5 : nextHour };
+      });
+    }, params.secondsPerHour * 1000);
+    return () => window.clearInterval(timer);
+  }, [params.playing, params.secondsPerHour]);
+
+  /* === Auto-fetch NASA and refresh the report after relevant input changes === */
+  const autoRunRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (autoRunRef.current) window.clearTimeout(autoRunRef.current);
+    autoRunRef.current = window.setTimeout(() => void loadNasa(), 600);
+    return () => {
+      if (autoRunRef.current) window.clearTimeout(autoRunRef.current);
+    };
+  }, [loadNasa]);
+
+  /* === Live derived solar state === */
+  const live = useMemo(() => {
+    const d = declination(params.dayOfYear);
+    const w = hourAngle(params.time);
+    const a = solarElevation(params.latitude, d, w);
+    const g = solarAzimuth(params.latitude, d, w, a);
+    const f = fitness(
+      params.useManual ? params.manualTilt : bestTilt,
+      params.time,
+      params.latitude,
+      params.dayOfYear,
+      params.cloudiness,
+      params.useManual ? params.manualAzimuth : bestAz
+    );
+    return { delta: d, omega: w, alpha: a, gamma: g, f };
+  }, [params, bestTilt, bestAz]);
+
+  /* === Optimize both tracker axes whenever the selected solar hour or inputs change === */
+  useEffect(() => {
+    if (params.useManual) return;
+    const res = runPSO(
+      { ...DEFAULT_PSO, numParticles: params.rows * 10, iterations: params.iterations },
+      params.time,
+      params.latitude,
+      params.dayOfYear,
+      params.cloudiness
+    );
+    setBestTilt(res.bestTilt);
+    setBestAz(res.bestAzimuth);
+    setPerRowTilt(Array.from({ length: 10 }, (_, i) =>
+      Math.max(-45, Math.min(45, res.bestTilt + Math.sin(i * 0.7 + params.time) * 1.2))
+    ));
+    setPerRowAz(Array.from({ length: 10 }, (_, i) =>
+      Math.max(-60, Math.min(60, res.bestAzimuth + Math.cos(i * 0.55 + params.time) * 1.0))
+    ));
+  }, [params.useManual, params.rows, params.iterations, params.latitude, params.dayOfYear, params.cloudiness, params.time]);
+
+  /* === Sweep: E vs tilt at current hour === */
+  const sweep = useMemo(() => {
+    const out: { tilt: number; energy: number }[] = [];
+    const az = params.useManual ? params.manualAzimuth : bestAz;
+    for (let b = -45; b <= 45; b += 2) {
+      const e = fitness(b, params.time, params.latitude, params.dayOfYear, params.cloudiness, az).E;
+      out.push({ tilt: b, energy: e });
+    }
+    return out;
+  }, [params.time, params.latitude, params.dayOfYear, params.cloudiness, params.useManual, params.manualAzimuth, bestAz]);
 
   // Initial run handled by auto-fetch effect above
 
