@@ -10,9 +10,10 @@ const r2d = (r: number) => (r * 180) / Math.PI;
 
 /** Day of year from a JS Date (1..365/366) */
 export function dayOfYear(date: Date): number {
-  const start = new Date(date.getFullYear(), 0, 0);
-  const diff = date.getTime() - start.getTime();
-  return Math.floor(diff / 86_400_000);
+  const year = date.getUTCFullYear();
+  const start = Date.UTC(year, 0, 1);
+  const current = Date.UTC(year, date.getUTCMonth(), date.getUTCDate());
+  return Math.floor((current - start) / 86_400_000) + 1;
 }
 
 /** Solar declination δ (°) — Cooper formula */
@@ -103,6 +104,7 @@ export function beamTiltFactor(cosTheta: number, cosThetaZ: number): number {
 }
 
 /** Total radiation on a tilted panel — Liu & Jordan isotropic sky model (W/m²) */
+/** Hour-integrated irradiation on the panel (Wh/m² for a one-hour interval). */
 export function totalRadiation(
   Hb: number,
   Hd: number,
@@ -118,7 +120,7 @@ export function totalRadiation(
   );
 }
 
-/** Energy per hour for one panel (Wh) — Wh = (W/m²) * area * η * cloud factor * 1h */
+/** One-hour panel energy (Wh) from one-hour irradiation (Wh/m²). */
 export function panelEnergy(Ht: number, Cf: number): number {
   return Ht * PANEL_AREA * PANEL_EFFICIENCY * Cf;
 }
@@ -129,11 +131,15 @@ export function panelEnergy(Ht: number, Cf: number): number {
  * ============================================================ */
 
 export interface HourlyWeather {
-  H: number;  // global horizontal (W/m²)
-  Hb: number; // direct beam horizontal
-  Hd: number; // diffuse horizontal
-  Cf: number; // cloud factor (0..1)
+  H: number;  // global horizontal irradiation (Wh/m² over this hour)
+  Hb: number; // beam horizontal, derived as max(GHI - DHI, 0) (Wh/m²)
+  Hd: number; // diffuse horizontal irradiation (Wh/m²)
+  Cf: number; // separate additional scenario factor applied once (0..1)
+  DNI: number | null; // direct normal irradiation from NASA, informational/export only
+  cloudAmountPct: number | null; // NASA cloud amount, informational/export only
 }
+
+export type WeatherMode = "active" | "modeled";
 
 /* ---- Optional real-data override (e.g. NASA POWER) ---------- */
 let _realHourly: Record<number, HourlyWeather> | null = null;
@@ -157,7 +163,9 @@ export function getHourlyWeather(
   n: number,
   cloudiness = 0.15,
 ): HourlyWeather {
-  // Real data takes priority when loaded — linear interp between integer hours.
+  const scenarioFactor = 1 - Math.max(0, Math.min(0.9, cloudiness));
+  // NASA GHI/DHI already include observed cloud effects. CLOUD_AMT is retained
+  // as metadata only; this independently chosen scenario is applied once.
   if (_realHourly) {
     const lo = Math.max(0, Math.min(23, Math.floor(t)));
     const hi = Math.max(0, Math.min(23, Math.ceil(t)));
@@ -169,26 +177,41 @@ export function getHourlyWeather(
         H:  a.H  * (1 - f) + b.H  * f,
         Hb: a.Hb * (1 - f) + b.Hb * f,
         Hd: a.Hd * (1 - f) + b.Hd * f,
-        Cf: a.Cf * (1 - f) + b.Cf * f,
+        Cf: scenarioFactor,
+        DNI: interpolateOptional(a.DNI, b.DNI, f),
+        cloudAmountPct: interpolateOptional(a.cloudAmountPct, b.cloudAmountPct, f),
       };
     }
   }
+  return getModeledHourlyWeather(t, phi, n, cloudiness);
+}
+
+/** Clear-sky Liu–Jordan weather plus one explicitly separate scenario derate. */
+export function getModeledHourlyWeather(
+  t: number,
+  phi: number,
+  n: number,
+  cloudiness = 0.15,
+): HourlyWeather {
+  const scenarioFactor = 1 - Math.max(0, Math.min(0.9, cloudiness));
   const delta = declination(n);
   const H_ang = hourAngle(t);
   const alpha = solarElevation(phi, delta, H_ang);
-  if (alpha <= 0) return { H: 0, Hb: 0, Hd: 0, Cf: 1 - cloudiness };
+  if (alpha <= 0) return { H: 0, Hb: 0, Hd: 0, Cf: scenarioFactor, DNI: null, cloudAmountPct: null };
   // Approximate clear-sky horizontal irradiance via solar constant projection
   const I0 = 1361 * (1 + 0.033 * Math.cos(d2r((360 * n) / 365)));
   const airMassFactor = Math.pow(0.7, Math.pow(1 / Math.max(Math.sin(d2r(alpha)), 0.05), 0.678));
   const H = I0 * Math.sin(d2r(alpha)) * airMassFactor;
   // Diffuse fraction grows with overcast / low sun
-  const kdBase = 0.18 + 0.55 * cloudiness;
+  const kdBase = 0.18;
   const Hd = H * Math.min(0.9, kdBase + 0.2 * (1 - Math.sin(d2r(alpha))));
   const Hb = Math.max(0, H - Hd);
-  // Cloud factor: deterministic per-hour pseudo noise around 1 - cloudiness
-  const noise = 0.08 * Math.sin(t * 1.7 + n * 0.13) * (1 - cloudiness);
-  const Cf = Math.max(0.25, Math.min(1, 1 - cloudiness + noise));
-  return { H: Math.max(0, H), Hb, Hd, Cf };
+  return { H: Math.max(0, H), Hb, Hd, Cf: scenarioFactor, DNI: null, cloudAmountPct: null };
+}
+
+function interpolateOptional(a: number | null, b: number | null, fraction: number): number | null {
+  if (a === null || b === null) return a ?? b;
+  return a * (1 - fraction) + b * fraction;
 }
 
 /** Fitness: hourly energy for a dual-axis orientation (tilt β, azimuth γp) */
@@ -199,6 +222,7 @@ export function fitness(
   n: number,
   cloudiness = 0.15,
   gammaP = 0,
+  weatherMode: WeatherMode = "active",
 ): {
   E: number;
   Ht: number;
@@ -214,7 +238,9 @@ export function fitness(
   const cosThetaZ = Math.cos(d2r(thetaZ));
   const cosTheta = cosIncidenceDual(phi, delta, beta, gammaP, omega);
   const Rb = beamTiltFactor(cosTheta, cosThetaZ);
-  const w = getHourlyWeather(t, phi, n, cloudiness);
+  const w = weatherMode === "modeled"
+    ? getModeledHourlyWeather(t, phi, n, cloudiness)
+    : getHourlyWeather(t, phi, n, cloudiness);
   const betaEff = effectiveTilt(beta, gammaP);
   const Ht = totalRadiation(w.Hb, w.Hd, w.H, Rb, betaEff);
   const E = panelEnergy(Ht, w.Cf);
