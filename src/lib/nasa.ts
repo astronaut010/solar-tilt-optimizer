@@ -7,9 +7,9 @@ import type { HourlyWeather } from "./solar";
 const BASE = "https://power.larc.nasa.gov/api/temporal/hourly/point";
 
 // PARAMETERS:
-//  ALLSKY_SFC_SW_DWN  — GHI (W/m²)
-//  ALLSKY_SFC_SW_DNI  — Direct Normal Irradiance (W/m²)
-//  ALLSKY_SFC_SW_DIFF — Diffuse Horizontal Irradiance (W/m²)
+//  ALLSKY_SFC_SW_DWN  — GHI (Wh/m² per hour)
+//  ALLSKY_SFC_SW_DNI  — DNI (Wh/m² per hour)
+//  ALLSKY_SFC_SW_DIFF — DHI (Wh/m² per hour)
 //  CLOUD_AMT          — Cloud amount (%)
 const PARAMS = ["ALLSKY_SFC_SW_DWN", "ALLSKY_SFC_SW_DNI", "ALLSKY_SFC_SW_DIFF", "CLOUD_AMT"];
 
@@ -24,6 +24,35 @@ export function dayOfYearToDate(n: number, year = new Date().getUTCFullYear()): 
   const d = new Date(Date.UTC(year, 0, 1));
   d.setUTCDate(n);
   return d;
+}
+
+/** Construct and validate a date without applying the browser's local timezone. */
+export function parseDateOnly(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) throw new Error("Date must use YYYY-MM-DD format");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    throw new Error("Date is not a valid calendar day");
+  }
+  return date;
+}
+
+export function formatNasaDate(value: string): string {
+  if (/^\d{8}$/.test(value)) return `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+  parseDateOnly(value);
+  return value;
+}
+
+export function dateOnlyDayOfYear(value: string): number {
+  const date = parseDateOnly(formatNasaDate(value));
+  return Math.floor((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000) + 1;
+}
+
+export function dateOnlyFromDayOfYear(dayOfYear: number, year = new Date().getUTCFullYear()): string {
+  return dayOfYearToDate(dayOfYear, year).toISOString().slice(0, 10);
 }
 
 export interface NasaHourMap {
@@ -46,26 +75,30 @@ export interface NasaFetchResult {
 export async function fetchNasaPowerHourly(
   latitude: number,
   longitude: number,
-  dayOfYear: number,
+  dateInput: string | number,
 ): Promise<NasaFetchResult> {
-  // POWER hourly has ~3-day latency. Try current year first; if NASA has no
-  // data (future / unreleased), walk back up to 3 previous years for the same
-  // day-of-year at the SAME latitude/longitude.
-  const today = new Date();
-  const cutoff = new Date(today);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    throw new Error("Latitude must be between −90° and 90°.");
+  }
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new Error("Longitude must be between −180° and 180°.");
+  }
+  const requested = typeof dateInput === "number"
+    ? dayOfYearToDate(dateInput)
+    : parseDateOnly(dateInput);
+  const cutoff = new Date();
+  cutoff.setUTCHours(0, 0, 0, 0);
   cutoff.setUTCDate(cutoff.getUTCDate() - 4);
-  const thisYear = today.getUTCFullYear();
-  const years = [thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
+  const todayYear = new Date().getUTCFullYear();
+  const requestedYear = requested.getUTCFullYear();
   let lastErr: unknown = null;
-  for (const yr of years) {
-    let d = dayOfYearToDate(dayOfYear, yr);
-    if (d > cutoff) {
-      // future date — skip current year, jump straight to last year same DOY
-      if (yr === thisYear) continue;
-      d = new Date(cutoff);
-    }
+  for (let yearOffset = 0; yearOffset <= 3; yearOffset++) {
+    const year = requestedYear - yearOffset;
+    const day = Math.min(requested.getUTCDate(), daysInMonth(year, requested.getUTCMonth()));
+    const candidate = new Date(Date.UTC(year, requested.getUTCMonth(), day));
+    if (candidate > cutoff || year > todayYear) continue;
     try {
-      return await fetchSingleDay(latitude, longitude, d);
+      return await fetchSingleDay(latitude, longitude, candidate);
     } catch (e) {
       lastErr = e;
     }
@@ -108,14 +141,13 @@ async function fetchSingleDay(
     if (G != null || Hd != null) validCount++;
     // Beam horizontal Hb = GHI - Hd (clip to 0)
     const Hb = Math.max(0, (G ?? 0) - (Hd ?? 0));
-    const Cf = cloudPct != null ? Math.max(0.2, 1 - cloudPct / 100) : 0.85;
     hours[h] = {
       H: G ?? 0,
       Hb,
       Hd: Hd ?? 0,
-      Cf,
-      // @ts-expect-error — annotate DNI for callers that want it
-      DNI: DNI ?? 0,
+      Cf: 1,
+      DNI,
+      cloudAmountPct: cloudPct,
     };
   }
   if (validCount === 0) {
@@ -123,7 +155,11 @@ async function fetchSingleDay(
       `NASA POWER has no data for ${stamp} at ${latitude.toFixed(2)}, ${longitude.toFixed(2)} (likely future/unreleased date — POWER has ~3-day latency and limited future coverage). Falling back to modeled irradiance.`,
     );
   }
-  return { date: stamp, latitude, longitude, hours, source: "NASA POWER" };
+  return { date: formatNasaDate(stamp), latitude, longitude, hours, source: "NASA POWER" };
+}
+
+function daysInMonth(year: number, zeroBasedMonth: number): number {
+  return new Date(Date.UTC(year, zeroBasedMonth + 1, 0)).getUTCDate();
 }
 
 function clean(v: unknown): number | null {
